@@ -7,6 +7,23 @@ import type { RadioOption } from "@/components/ui/RadioGroup";
 import type { ErrorCode, FieldKey } from "@/lib/validation/exchange";
 
 export const EXCHANGE_COPY = {
+  // Edit exchange page (GCO-010, slice 13, board S34 Org-Edit-default and Org-Edit-afterdraw;
+  // approved copy 2026-11-29 in docs/tasks/slice-13.md).
+  edit: {
+    heading: "Edit exchange",
+    save: "Save changes",
+    cancel: "Cancel",
+    notify: "Tell everyone what changed",
+    lockedNotice: "After names are drawn, only the budget and gift day can change.",
+    successToast: "Changes saved.",
+    saveError: "We couldn't save your changes. Nothing has changed, so you can try again.",
+    // "Save changes" is disabled when nothing has changed; no toast needed.
+    offlineError: "You're offline. Save your changes once you're back online.",
+    // Closed entry points (JoiningClosedCard and DrawBlockedCard).
+    editExchangeLink: "Edit exchange",
+    joinByHint: "To let more people in, change the join-by date.",
+    changeJoinByLink: "Change join-by date",
+  },
   flow: {
     eyebrow: (step: 1 | 2 | 3) => `Start an exchange · Step ${step} of 3`,
     close: "Close",

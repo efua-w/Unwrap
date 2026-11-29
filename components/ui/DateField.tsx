@@ -35,6 +35,8 @@ type Props = {
   error?: string;
   /** "YYYY-MM-DD": earlier days cannot be picked. The form's own validation still guards the server. */
   min?: string;
+  /** Disables the picker button (while saving or offline). */
+  disabled?: boolean;
 };
 
 const WEEKDAYS = weekdayHeaders();
@@ -177,7 +179,7 @@ function Calendar({
 // Date picker for Join by and Gift day (GCO-002, GCO-004). A button styled as the field opens a month
 // grid: a dropdown from 768, the Sheet below it. The value stays "YYYY-MM-DD" so validation, the
 // server action and the review do not change.
-export function DateField({ label, name, value, onChange, helper, error, min }: Props) {
+export function DateField({ label, name, value, onChange, helper, error, min, disabled }: Props) {
   const id = useId();
   const labelId = `${id}-label`;
   const helperId = `${id}-helper`;
@@ -224,6 +226,7 @@ export function DateField({ label, name, value, onChange, helper, error, min }: 
           aria-expanded={open}
           aria-labelledby={`${labelId} ${id}`}
           aria-describedby={describedBy}
+          disabled={disabled}
           onClick={() => (mode === "dropdown" ? close() : openPicker())}
           className={cx(
             FIELD_CONTROL,
