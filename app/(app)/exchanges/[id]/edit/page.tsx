@@ -60,8 +60,11 @@ async function EditContent({ id, viewerId }: { id: string; viewerId: string }) {
   if (!exchange) return <NotAvailable />;
 
   return (
-    <div className="flex flex-col gap-24">
-      <h1 className="text-heading-3">{copy.heading}</h1>
+    <div className="flex flex-col gap-32">
+      <header className="flex flex-col gap-8">
+        <h1 className="text-heading-3">{copy.heading}</h1>
+        <p className="text-body-base-regular text-text-muted">{exchange.name}</p>
+      </header>
       <EditExchangeForm exchangeId={id} initial={exchange} timeZone={timeZone} />
     </div>
   );

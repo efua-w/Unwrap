@@ -67,22 +67,28 @@ export function BasicsFields({ form, set, errors, disabled, locked }: BasicsProp
   const err = (field: FieldKey) => (errors[field] ? errorLine(field, errors[field]) : undefined);
 
   if (locked) {
-    // WHY read-only text (Q10, owner decision 2026-11-29): after the draw, locked fields are shown
-    // read-only, not hidden, so the organiser sees what they can't change.
+    // WHY disabled inputs not hidden (Q10, owner 2026-11-29): after the draw locked fields are shown
+    // so the organiser can see what they can't change. Design (Org-Edit-afterdraw) shows disabled inputs.
     return (
       <div className="flex flex-col gap-20">
-        <dl className="flex flex-col gap-16">
-          <div>
-            <dt className="text-body-sm-regular text-text-muted">{copy.nameLabel}</dt>
-            <dd className="text-body-base-medium text-text-default">{form.name}</dd>
-          </div>
-          {form.note ? (
-            <div>
-              <dt className="text-body-sm-regular text-text-muted">{copy.noteLabel}</dt>
-              <dd className="text-body-base-regular text-text-default">{form.note}</dd>
-            </div>
-          ) : null}
-        </dl>
+        <Field
+          label={copy.nameLabel}
+          name="name"
+          helper={copy.nameHelper}
+          maxLength={EXCHANGE_NAME_MAX}
+          value={form.name}
+          disabled
+        />
+        {form.note ? (
+          <Field
+            label={copy.noteLabel}
+            name="note"
+            multiline
+            maxLength={EXCHANGE_NOTE_MAX}
+            value={form.note}
+            disabled
+          />
+        ) : null}
       </div>
     );
   }
@@ -150,12 +156,14 @@ export function DatesFields({ form, set, errors, timeZone, minDay, showSummary, 
       <div className="flex flex-col gap-20">
         <div className="grid grid-cols-1 gap-20 md:grid-cols-2 md:items-start md:gap-16">
           {lockedDates ? (
-            // After the draw: join-by is shown read-only (Q10, locked fields visible but not editable).
-            // The gift day IS editable, so it stays a DateField.
-            <div className="flex flex-col gap-8">
-              <span className="text-body-sm-regular text-text-muted">{copy.joinBy}</span>
-              <span className="text-body-base-medium text-text-default">{form.joinByDate}</span>
-            </div>
+            // After the draw: join-by is shown disabled (Q10, design Org-Edit-afterdraw).
+            <DateField
+              label={copy.joinBy}
+              name="joinByDate"
+              value={form.joinByDate}
+              onChange={() => {}}
+              disabled
+            />
           ) : (
             <DateField
               label={copy.joinBy}
@@ -177,16 +185,7 @@ export function DatesFields({ form, set, errors, timeZone, minDay, showSummary, 
             disabled={disabled}
           />
         </div>
-        {lockedDates ? (
-          // After the draw: draw mode and draw time shown read-only.
-          <div className="flex flex-col gap-8">
-            <span className="text-body-sm-regular text-text-muted">{copy.drawLegend}</span>
-            <span className="text-body-base-medium text-text-default">
-              {form.drawMode === "at_join_by" ? copy.drawAuto : copy.drawManual}
-              {form.drawMode === "at_join_by" ? ` · ${copy.drawTime} ${form.drawTime}` : ""}
-            </span>
-          </div>
-        ) : (
+        {lockedDates ? null : (
           <>
             <SegmentedTabs
               kind="choice"

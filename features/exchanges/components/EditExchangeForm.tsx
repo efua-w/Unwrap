@@ -214,7 +214,7 @@ export function EditExchangeForm({ exchangeId, initial, timeZone }: Props) {
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-32 pb-32">
       {locked ? (
-        <p className="text-body-sm-regular text-text-muted">{copy.lockedNotice}</p>
+        <p className="text-body-base-regular text-text-muted">{copy.lockedNotice}</p>
       ) : null}
 
       {/* Basics section */}
@@ -245,24 +245,14 @@ export function EditExchangeForm({ exchangeId, initial, timeZone }: Props) {
       {!online ? <Alert variant="error">{copy.offlineError}</Alert> : null}
 
       {/* Actions */}
-      <div className="flex flex-col gap-12">
-        <Button
-          type="submit"
-          fullWidth
-          busy={busy}
-          disabled={!online || unchanged}
-        >
-          {copy.save}
-        </Button>
-        <Button
-          variant="text"
-          fullWidth
-          disabled={busy}
-          href={`/exchanges/${exchangeId}`}
-        >
-          {copy.cancel}
-        </Button>
-      </div>
+      <Button
+        type="submit"
+        fullWidth
+        busy={busy}
+        disabled={!online || unchanged}
+      >
+        {copy.save}
+      </Button>
     </form>
   );
 }

@@ -10,7 +10,7 @@ export const EXCHANGE_COPY = {
   // Edit exchange page (GCO-010, slice 13, board S34 Org-Edit-default and Org-Edit-afterdraw;
   // approved copy 2026-11-29 in docs/tasks/slice-13.md).
   edit: {
-    heading: "Edit exchange",
+    heading: "Edit details",
     save: "Save changes",
     cancel: "Cancel",
     notify: "Tell everyone what changed",
