@@ -244,15 +244,27 @@ export function EditExchangeForm({ exchangeId, initial, timeZone }: Props) {
       {failed ? <Alert variant="error">{copy.saveError}</Alert> : null}
       {!online ? <Alert variant="error">{copy.offlineError}</Alert> : null}
 
-      {/* Actions */}
-      <Button
-        type="submit"
-        fullWidth
-        busy={busy}
-        disabled={!online || unchanged}
-      >
-        {copy.save}
-      </Button>
+      {/* Actions — mobile: Save full-width; desktop: Save + Cancel side by side */}
+      <div className="flex flex-col gap-8 md:flex-row md:items-center">
+        <Button
+          type="submit"
+          fullWidth
+          busy={busy}
+          disabled={!online || unchanged}
+          className="md:w-auto"
+        >
+          {copy.save}
+        </Button>
+        <Button
+          variant="text"
+          fullWidth
+          disabled={busy}
+          href={`/exchanges/${exchangeId}`}
+          className="max-md:hidden"
+        >
+          {copy.cancel}
+        </Button>
+      </div>
     </form>
   );
 }
