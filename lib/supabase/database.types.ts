@@ -400,6 +400,9 @@ isOneToOne: false
               "avatar_path": string,"display_name": string,"list_state": string,"most_wanted": Json
             }[]
                            },
+"get_outbox_payload":
+{ Args: { "p_id": string }; Returns: Json
+                           },
 "get_participants":
 { Args: { "p_exchange": string }; Returns: {
               "display_name": string,"email": string,"has_wishlist": boolean,"is_me": boolean,"is_organiser": boolean,"member_id": string,"taking_part": boolean
