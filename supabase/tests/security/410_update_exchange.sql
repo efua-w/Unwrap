@@ -123,22 +123,28 @@ begin
   perform set_config(slot, v::text, true);
 end $$;
 
--- mk_user inserts an auth.users row and a matching profile.
-create function pg_temp.mk_user(uid uuid, mail text, dname text) returns void
+-- mk_user inserts an auth.users row; the handle_new_user trigger creates the profile from first_name.
+create function pg_temp.mk_user(uid uuid, mail text, first text) returns void
 language sql as $$
-  insert into auth.users (id, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, role)
-  values (uid, mail, now(), '{"provider":"email","providers":["email"]}'::jsonb,
-    jsonb_build_object('display_name', dname), now(), now(), 'authenticated');
-  insert into public.profiles (id, display_name) values (uid, dname);
+  insert into auth.users (
+    instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change_token_new, email_change
+  ) values (
+    '00000000-0000-0000-0000-000000000000', uid, 'authenticated', 'authenticated', mail, '', now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    jsonb_build_object('first_name', first),
+    now(), now(), '', '', '', ''
+  );
 $$;
 
 -- Personas
 do $setup$ begin
-  perform pg_temp.mk_user('a1100000-0000-0000-0000-000000000001'::uuid, 'T410-org1@test.test', 'T410-Org1');
-  perform pg_temp.mk_user('a1100000-0000-0000-0000-000000000002'::uuid, 'T410-org2@test.test', 'T410-Org2');
-  perform pg_temp.mk_user('a1100000-0000-0000-0000-000000000003'::uuid, 'T410-mem@test.test',  'T410-Mem');
-  perform pg_temp.mk_user('a1100000-0000-0000-0000-000000000004'::uuid, 'T410-out@test.test',  'T410-Out');
-  perform pg_temp.mk_user('a1100000-0000-0000-0000-000000000005'::uuid, 'T410-rmv@test.test',  'T410-Rmv');
+  perform pg_temp.mk_user('a1100000-0000-0000-0000-000000000001'::uuid, 'T410-org1@test.test', 'T410Org1');
+  perform pg_temp.mk_user('a1100000-0000-0000-0000-000000000002'::uuid, 'T410-org2@test.test', 'T410Org2');
+  perform pg_temp.mk_user('a1100000-0000-0000-0000-000000000003'::uuid, 'T410-mem@test.test',  'T410Mem');
+  perform pg_temp.mk_user('a1100000-0000-0000-0000-000000000004'::uuid, 'T410-out@test.test',  'T410Out');
+  perform pg_temp.mk_user('a1100000-0000-0000-0000-000000000005'::uuid, 'T410-rmv@test.test',  'T410Rmv');
 end $setup$;
 
 -- Shorthand UUIDs for readability.
