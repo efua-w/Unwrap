@@ -234,7 +234,7 @@ export function EditExchangeForm({ exchangeId, initial, timeZone }: Props) {
       {/* Notify toggle */}
       <CheckboxGroup
         legend=""
-        options={[{ value: "notify", label: copy.notify }]}
+        options={[{ value: "notify", label: copy.notify, hint: copy.notifyHint }]}
         checked={notify ? ["notify"] : []}
         onChange={(_, checked) => setNotify(checked)}
         disabled={busy || !online}
@@ -244,20 +244,19 @@ export function EditExchangeForm({ exchangeId, initial, timeZone }: Props) {
       {failed ? <Alert variant="error">{copy.saveError}</Alert> : null}
       {!online ? <Alert variant="error">{copy.offlineError}</Alert> : null}
 
-      {/* Actions — mobile: Save full-width; desktop: Save + Cancel side by side */}
+      {/* Actions — mobile: Save full-width; desktop: Save auto-width + Cancel beside it */}
       <div className="flex flex-col gap-8 md:flex-row md:items-center">
         <Button
           type="submit"
           fullWidth
           busy={busy}
           disabled={!online || unchanged}
-          className="md:w-auto"
+          className="md:w-auto md:flex-none"
         >
           {copy.save}
         </Button>
         <Button
           variant="text"
-          fullWidth
           disabled={busy}
           href={`/exchanges/${exchangeId}`}
           className="max-md:hidden"

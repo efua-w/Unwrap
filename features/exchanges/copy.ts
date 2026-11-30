@@ -14,6 +14,9 @@ export const EXCHANGE_COPY = {
     save: "Save changes",
     cancel: "Cancel",
     notify: "Tell everyone what changed",
+    // pending: design shows "We'll email the other {n} people a list of the changes." with a live count;
+    // ExchangeForEdit has no member count, so the static form is used until count is added to the query.
+    notifyHint: "We'll email everyone a list of what changed.",
     lockedNotice: "After names are drawn, only the budget and gift day can change.",
     successToast: "Changes saved.",
     saveError: "We couldn't save your changes. Nothing has changed, so you can try again.",
