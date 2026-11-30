@@ -472,8 +472,10 @@ select is(
           jsonb_object_keys(c) k
    -- WHY 'revealed' is allowed (slice 12, owner decision Q1 2026-11-24): the claim gains one column, true or false for E24 only,
    -- the reader's OWN reveal flag (no receiver, no giver, no pair). Test 370 pins the exact column list.
+   -- WHY 'changes' is allowed (slice 13, owner decision Q8 2026-11-29): the claim carries a JSONB column for E11 only,
+   -- listing changed fields with before/after values (budget or gift day), never a person or pair.
    where k not in ('id', 'template', 'to_email', 'to_name', 'to_timezone', 'exchange_id', 'exchange_name', 'other_name',
-                   'invite_token', 'attempts', 'budget_preset', 'join_by_at', 'gift_day', 'note', 'draw_mode', 'draw_at', 'people_count', 'revealed')),
+                   'invite_token', 'attempts', 'budget_preset', 'join_by_at', 'gift_day', 'note', 'draw_mode', 'draw_at', 'people_count', 'revealed', 'changes')),
   0, 'a claimed row has no column for a draw result, a pair, an assignment, a reservation or a second address');
 -- Slice 8 (owner decision 2026-11-18 4): the claim also carries the draw mode and time, for E10 only, and E10 is a known
 -- template. They fail until the readiness_and_nudges migration is applied.
@@ -483,8 +485,9 @@ select ok(
   'no template but E10 carries the draw mode or time');
 select ok(
   (select pg_get_constraintdef(c.oid) like '%''E10''%' and pg_get_constraintdef(c.oid) like '%''E12''%'
+     and pg_get_constraintdef(c.oid) like '%''E11''%'
    from pg_constraint c where c.conrelid = 'private.email_outbox'::regclass and c.conname = 'email_outbox_template_known'),
-  'E10 is a known template beside E06 to E09 and E12');
+  'E10 and E11 are known templates beside E06 to E09 and E12');
 select ok(
   not exists (select 1 from jsonb_array_elements(current_setting('test.claim1')::jsonb) c,
                      jsonb_each_text(c) kv

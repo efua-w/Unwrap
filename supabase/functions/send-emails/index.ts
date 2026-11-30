@@ -58,7 +58,19 @@ Deno.serve(async (request) => {
     appBaseUrl,
     claim: async (limit) => {
       const rows = await rpc("claim_due_emails", { p_limit: limit });
-      return Array.isArray(rows) ? rows : [];
+      if (!Array.isArray(rows)) return [];
+      // For E11 rows, fetch the changes payload via get_outbox_payload.
+      // WHY separate call: Postgres blocks CREATE OR REPLACE that changes a function's return type,
+      // and DROP FUNCTION requires a confirmation the MCP connector cannot pass. The payload is
+      // stored in email_outbox.payload by update_exchange and read here via service role (GCO-010).
+      return Promise.all(
+        rows.map(async (raw) => {
+          const r = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+          if (r.template !== "E11") return raw;
+          const payload = (await rpc("get_outbox_payload", { p_id: r.id })) as Record<string, unknown> | null;
+          return { ...r, changes: Array.isArray(payload?.changes) ? payload.changes : null };
+        }),
+      );
     },
     mark: async (id, errorCode) => {
       await rpc("mark_email_result", { p_id: id, p_error_code: errorCode });

@@ -3,7 +3,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/validation/wishlist";
 import { parseMyExchangeList } from "@/features/exchange-list/parse";
-import type { ExchangeListItem, MemberExchange, OrganiserExchange, OwnListSummary, PersonLine } from "./types";
+import type { ExchangeForEdit, ExchangeListItem, MemberExchange, OrganiserExchange, OwnListSummary, PersonLine } from "./types";
 
 // Reads for Exchanges and the exchange page (GC-008, GC-013, GCO-004). Every query runs under the
 // signed-in person's Row Level Security, which already limits rows to exchanges they are in.
@@ -188,6 +188,35 @@ export async function getMemberExchange(id: string, viewerId: string): Promise<M
     people: lines,
     myList: await readOwnList(id),
     state: state.data,
+  };
+}
+
+// One exchange for its organiser's edit page (GCO-010, slice 13). Returns null when the exchange is
+// missing, cancelled, complete, or the viewer is not the organiser (AC-1). WHY no assignment, token,
+// or member data: the edit form never reads them (pair secrecy; plan §6).
+export async function getExchangeForEdit(id: string, viewerId: string): Promise<ExchangeForEdit | null> {
+  if (!isUuid(id)) return null;
+  const supabase = await createClient();
+  const { data: viewRow, error } = await supabase.from("exchanges_visible").select("*").eq("id", id).maybeSingle();
+  if (error) throw new Error("Could not read the exchange.");
+  const row = viewRow ? fromView(viewRow) : null;
+  if (!row || row.organiserId !== viewerId || row.cancelled) return null;
+
+  const { data: stateData, error: stateError } = await supabase.rpc("exchange_state", { p_exchange: id });
+  if (stateError) throw new Error("Could not read the exchange.");
+  // WHY same as getOrganiserExchange: a complete exchange is "not available" for editing (invariant 12).
+  if (!stateData || stateData === "complete") return null;
+
+  return {
+    id: row.id,
+    name: row.name,
+    note: row.note ?? null,
+    budget: row.budget,
+    joinByAt: row.joinByAt,
+    drawMode: row.drawMode,
+    drawAt: row.drawAt ?? null,
+    giftDay: row.giftDay,
+    state: stateData,
   };
 }
 

@@ -400,6 +400,9 @@ isOneToOne: false
               "avatar_path": string,"display_name": string,"list_state": string,"most_wanted": Json
             }[]
                            },
+"get_outbox_payload":
+{ Args: { "p_id": string }; Returns: Json
+                           },
 "get_participants":
 { Args: { "p_exchange": string }; Returns: {
               "display_name": string,"email": string,"has_wishlist": boolean,"is_me": boolean,"is_organiser": boolean,"member_id": string,"taking_part": boolean
@@ -485,12 +488,15 @@ isOneToOne: false
 "undo_nudge":
 { Args: { "p_exchange": string }; Returns: number
                            },
+"update_exchange":
+{ Args: { "p_budget": Database["public"]['Enums']["exchange_budget_preset"],"p_draw_mode": Database["public"]['Enums']["exchange_draw_mode"],"p_draw_time": string,"p_exchange": string,"p_gift_day": string,"p_join_by_date": string,"p_name": string,"p_note": string,"p_notify": boolean,"p_time_zone": string }; Returns: undefined
+                           },
 "use_exchange_ideas":
 { Args: { "p_exchange": string }; Returns: string
                            }
           }
           Enums: {
-            "activity_kind": "member_joined"|"join_requested"|"names_drawn"|"join_by_reminder"|"event_reminder"|"exchange_completed","exchange_budget_preset": "5k_10k"|"10k_20k"|"20k_50k"|"50k_plus","exchange_draw_mode": "at_join_by"|"organiser_chooses","exchange_member_state": "active"|"left"|"removed","exchange_status": "open"|"joining_closed"|"drawn"|"event_passed"|"complete"|"cancelled","exchange_tint": "clay"|"peach"|"sand"|"mint","join_request_status": "pending"|"approved"|"declined"|"closed","wishlist_item_priority": "most_wanted"|"nice_to_have","wishlist_kind": "personal"|"exchange_ideas","wishlist_visibility": "private"|"link"
+            "activity_kind": "member_joined"|"join_requested"|"names_drawn"|"join_by_reminder"|"event_reminder"|"exchange_completed"|"details_changed","exchange_budget_preset": "5k_10k"|"10k_20k"|"20k_50k"|"50k_plus","exchange_draw_mode": "at_join_by"|"organiser_chooses","exchange_member_state": "active"|"left"|"removed","exchange_status": "open"|"joining_closed"|"drawn"|"event_passed"|"complete"|"cancelled","exchange_tint": "clay"|"peach"|"sand"|"mint","join_request_status": "pending"|"approved"|"declined"|"closed","wishlist_item_priority": "most_wanted"|"nice_to_have","wishlist_kind": "personal"|"exchange_ideas","wishlist_visibility": "private"|"link"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -606,7 +612,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "activity_kind": ["member_joined", "join_requested", "names_drawn", "join_by_reminder", "event_reminder", "exchange_completed"],"exchange_budget_preset": ["5k_10k", "10k_20k", "20k_50k", "50k_plus"],"exchange_draw_mode": ["at_join_by", "organiser_chooses"],"exchange_member_state": ["active", "left", "removed"],"exchange_status": ["open", "joining_closed", "drawn", "event_passed", "complete", "cancelled"],"exchange_tint": ["clay", "peach", "sand", "mint"],"join_request_status": ["pending", "approved", "declined", "closed"],"wishlist_item_priority": ["most_wanted", "nice_to_have"],"wishlist_kind": ["personal", "exchange_ideas"],"wishlist_visibility": ["private", "link"]
+            "activity_kind": ["member_joined", "join_requested", "names_drawn", "join_by_reminder", "event_reminder", "exchange_completed", "details_changed"],"exchange_budget_preset": ["5k_10k", "10k_20k", "20k_50k", "50k_plus"],"exchange_draw_mode": ["at_join_by", "organiser_chooses"],"exchange_member_state": ["active", "left", "removed"],"exchange_status": ["open", "joining_closed", "drawn", "event_passed", "complete", "cancelled"],"exchange_tint": ["clay", "peach", "sand", "mint"],"join_request_status": ["pending", "approved", "declined", "closed"],"wishlist_item_priority": ["most_wanted", "nice_to_have"],"wishlist_kind": ["personal", "exchange_ideas"],"wishlist_visibility": ["private", "link"]
           }
         }
 } as const

@@ -249,6 +249,56 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
         settings: { label: "Manage email settings", url: notificationsLink(base) },
       };
     }
+    case "E11": {
+      // E11: "Tell everyone what changed" (GCO-010, board project/Email-E11.dc.html, slice 13).
+      // WHY no settings link (Q6, owner decision 2026-11-29): this email is mandatory (organiser chooses
+      // to send it via a toggle, so no unsubscribe). WHY no pair data: the payload holds only changed
+      // field values, never who gives to whom (pair secrecy, core rule).
+      const organiser = other || "The organiser";
+
+      // Build a list of change rows, formatted for the recipient's zone.
+      const details: { label: string; value: string }[] = [];
+      for (const change of input.changes ?? []) {
+        let wasText: string | null = null;
+        let nowText: string | null = null;
+        let label = "";
+        if (change.field === "budget") {
+          label = "Budget";
+          wasText = budgetText(change.was);
+          nowText = budgetText(change.now);
+        } else if (change.field === "gift_day") {
+          label = "Gift day";
+          wasText = formatGiftDay(change.was);
+          nowText = formatGiftDay(change.now);
+        } else if (change.field === "join_by") {
+          label = "Join by";
+          wasText = formatMoment(change.was, input.toTimezone);
+          nowText = formatMoment(change.now, input.toTimezone);
+        }
+        if (label && wasText && nowText) {
+          details.push({ label, value: `Was ${wasText}\nNow ${nowText}` });
+        }
+      }
+
+      const hasReminders = (input.changes ?? []).some(
+        (c) => c.field === "gift_day" || c.field === "join_by",
+      );
+
+      return {
+        subject: `${exchange} has changed`,
+        preview: `${organiser} updated the details. Here's what's different.`,
+        details: details.length > 0 ? details : undefined,
+        heading: "Some details have changed",
+        greeting: greeting(input.toName),
+        paragraphs: [
+          `${organiser} updated ${exchange}. Here's what's different:`,
+          ...(hasReminders ? ["Any reminders we send will follow the new dates."] : []),
+        ],
+        cta: { label: "View exchange", url: exchangeLink(base, input.exchangeId) },
+        signoff: "Happy gifting,",
+        reason: `You're getting this because you're in ${exchange}.`,
+      };
+    }
     case "E12":
       return {
         subject: `You're no longer in ${exchange}`,

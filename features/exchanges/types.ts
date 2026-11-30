@@ -64,6 +64,22 @@ export type OrganiserExchange = Schedule & {
   myList: OwnListSummary | null;
 };
 
+// The organiser's view of one exchange for the edit form (GCO-010, slice 13). WHY no assignment,
+// reservation, invitation token or other-member data: the edit form never shows any of those (pair
+// secrecy, core rule). WHY joined separately: this type carries only what the form needs to prefill.
+export type ExchangeForEdit = {
+  id: string;
+  name: string;
+  note: string | null;
+  budget: BudgetPreset;
+  joinByAt: string;
+  drawMode: DrawMode;
+  drawAt: string | null;
+  giftDay: string;
+  /** State at the time of loading, used to decide which fields are editable. */
+  state: Database["public"]["Enums"]["exchange_status"];
+};
+
 // The participant's view of one exchange before the draw (GC-013). WHY no token, emails, user ids or
 // anyone else's list status: a member may not read them (plan inv. 8, AC-20..22, AC-24). The only list
 // here is the viewer's own.

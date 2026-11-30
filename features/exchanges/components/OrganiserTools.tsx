@@ -23,13 +23,15 @@ type Props = {
   exclusions: ExclusionsEntry | null;
   /** The Draw names now… row and its sheet. Null once names are drawn (or joining state forbids it): only Exclusions remains (owner Q8). */
   draw: { sub: string; sheet: DrawSheetData } | null;
+  /** Link to the edit page. Present for all organiser states that allow editing (GCO-010, slice 13 Q9). */
+  editHref?: string;
 };
 
 // GCO-005 Organiser tools: the Invite people row, which opens the shared sheet (boards
 // Exchange-Detail-oattached, Org-Invite-*), the Exclusions row with its pair count (GCO-009, owner Q6) and the Draw names
-// now… row with its sheet (GCO-011, board Exchange-Detail-obefore). After the draw only Exclusions is left (owner Q8,
-// 2026-11-22); Edit, Hand over and Cancel arrive with slices 13, 14 and 15.
-export function OrganiserTools({ exchangeId, exchangeName, lastJoinDay, inviteUrl, approvalRequired, waitingNames, exclusions, draw }: Props) {
+// now… row with its sheet (GCO-011, board Exchange-Detail-obefore). After the draw, Exclusions and Edit details remain
+// (GCO-010 slice 13 Q9, 2026-11-29); Hand over and Cancel arrive with slices 14 and 15.
+export function OrganiserTools({ exchangeId, exchangeName, lastJoinDay, inviteUrl, approvalRequired, waitingNames, exclusions, draw, editHref }: Props) {
   const copy = EXCHANGE_COPY.detail;
   const [open, setOpen] = useState(false);
   const [drawOpen, setDrawOpen] = useState(false);
@@ -54,6 +56,14 @@ export function OrganiserTools({ exchangeId, exchangeName, lastJoinDay, inviteUr
             sub={draw.sub}
             onClick={() => setDrawOpen(true)}
             divider={inviteUrl !== null || exclusions !== null}
+          />
+        ) : null}
+        {editHref ? (
+          // WHY always shown for the organiser (GCO-010, slice 13 Q9): available before and after the draw.
+          <ListRow
+            title={EXCHANGE_COPY.edit.editExchangeLink}
+            href={editHref}
+            divider={inviteUrl !== null || exclusions !== null || draw !== null}
           />
         ) : null}
       </ul>

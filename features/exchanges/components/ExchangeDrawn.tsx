@@ -33,8 +33,8 @@ type Props = { assignment: MyAssignment | null; timeZone: string } & (
 // Org-Drawn-justexchange). One view for the three people it serves: a participant, an organiser who takes part, and an
 // organiser who only organises. WHY one: the sections are the same and must not drift (Dates, People, the note).
 // WHY the organiser's view has a "Names drawn" section and no pair of any kind: it knows a count and a time, and the
-// props have no field for more (pair secrecy). WHY Organiser tools shows only Exclusions (owner Q8): Edit details, Hand
-// over and Cancel arrive with slices 13, 14 and 15. WHY no "Leave exchange…": slice 14. The ActionCard is the reveal
+// props have no field for more (pair secrecy). WHY Organiser tools shows Exclusions and Edit details (GCO-010, slice 13 Q9):
+// Hand over and Cancel arrive with slices 14 and 15. WHY no "Leave exchange…": slice 14. The ActionCard is the reveal
 // prompt until the giver has revealed once, then the "You're buying for {first}." card (slice 11, GC-015; not dismissible, owner B1).
 // WHY the person's name is read by RecipientNameProvider and not here: it must never be in the server-rendered page.
 export function ExchangeDrawn(props: Props) {
@@ -143,7 +143,8 @@ export function ExchangeDrawn(props: Props) {
           </section>
         ) : null}
 
-        {organiser && props.exclusions ? (
+        {organiser ? (
+          // WHY always rendered for the organiser: Edit details is always available after the draw (GCO-010, slice 13 Q9).
           <OrganiserTools
             exchangeId={e.id}
             exchangeName={e.name}
@@ -153,6 +154,7 @@ export function ExchangeDrawn(props: Props) {
             waitingNames={[]}
             exclusions={props.exclusions}
             draw={null}
+            editHref={`/exchanges/${e.id}/edit`}
           />
         ) : null}
 
