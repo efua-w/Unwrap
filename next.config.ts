@@ -14,6 +14,7 @@ const allowedDevOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
   .filter(Boolean);
 
 const nextConfig: NextConfig = {
+  experimental: { agentUpgrade: "security" },
   pageExtensions: isProd ? ["tsx", "ts"] : ["tsx", "ts", "dev.tsx"],
   // Pins the workspace root so a stray lockfile higher up the disk is not picked up.
   turbopack: { root: import.meta.dirname },
