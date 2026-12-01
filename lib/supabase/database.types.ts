@@ -348,6 +348,11 @@ isOneToOne: false
 "exchange_state":
 { Args: { "p_exchange": string }; Returns: Database["public"]['Enums']["exchange_status"]
                            },
+"fix_pairs":
+{ Args: { "p_exchange": string }; Returns: {
+              "people_changed": number
+            }[]
+                           },
 "get_draw_blocked_reason":
 { Args: { "p_exchange": string }; Returns: {
               "reason": string
@@ -389,37 +394,7 @@ isOneToOne: false
                            },
 "get_my_assignment":
 { Args: { "p_exchange": string }; Returns: {
-              "assignment_id": string | null,"person_changed": boolean,"revealed": boolean,"waiting": boolean
-            }[]
-                           },
-"fix_pairs":
-{ Args: { "p_exchange": string }; Returns: {
-              "people_changed": number
-            }[]
-                           },
-"get_repair_status":
-{ Args: { "p_exchange": string }; Returns: {
-              "gift_day": string,"kind": string,"leaver_names": string[],"people_needing": number,"remaining_names": string[],"reopened_until": string | null
-            }[]
-                           },
-"give_them_someone":
-{ Args: { "p_exchange": string,"p_ignore_exclusions"?: boolean }; Returns: {
-              "people_changed": number
-            }[]
-                           },
-"leave_exchange":
-{ Args: { "p_exchange": string }; Returns: {
-              "drawn": boolean
-            }[]
-                           },
-"redraw_names":
-{ Args: { "p_exchange": string }; Returns: {
-              "people_count": number,"told": number
-            }[]
-                           },
-"reopen_joining":
-{ Args: { "p_exchange": string,"p_join_by": string }; Returns: {
-              "told": number
+              "assignment_id": string,"person_changed": boolean,"revealed": boolean,"waiting": boolean
             }[]
                            },
 "get_my_exchange_list":
@@ -446,11 +421,21 @@ isOneToOne: false
 "get_removed_exchange_name":
 { Args: { "p_exchange": string }; Returns: string
                            },
+"get_repair_status":
+{ Args: { "p_exchange": string }; Returns: {
+              "gift_day": string,"kind": string,"leaver_names": (string)[],"people_needing": number,"remaining_names": (string)[],"reopened_until": string
+            }[]
+                           },
 "get_shared_wishlist":
 { Args: { "p_token": string }; Returns: Json
                            },
 "get_unread_activity_count":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"give_them_someone":
+{ Args: { "p_exchange": string,"p_ignore_exclusions"?: boolean }; Returns: {
+              "people_changed": number
+            }[]
                            },
 "has_deleted_wishlists":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -463,6 +448,11 @@ isOneToOne: false
                            },
 "join_exchange":
 { Args: { "p_token": string }; Returns: string
+                           },
+"leave_exchange":
+{ Args: { "p_exchange": string }; Returns: {
+              "drawn": boolean
+            }[]
                            },
 "list_my_join_requests":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -483,11 +473,21 @@ isOneToOne: false
               "avatar_path": string,"display_name": string,"items": Json,"list_state": string,"taken_off": Json
             }[]
                            },
+"redraw_names":
+{ Args: { "p_exchange": string }; Returns: {
+              "people_count": number,"told": number
+            }[]
+                           },
 "remove_member":
 { Args: { "p_member": string }; Returns: undefined
                            },
 "remove_wishlist_item":
 { Args: { "p_item_id": string }; Returns: undefined
+                           },
+"reopen_joining":
+{ Args: { "p_exchange": string,"p_join_by": string }; Returns: {
+              "told": number
+            }[]
                            },
 "request_to_join":
 { Args: { "p_token": string }; Returns: string
