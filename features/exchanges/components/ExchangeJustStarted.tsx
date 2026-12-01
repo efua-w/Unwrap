@@ -144,7 +144,7 @@ export function ExchangeJustStarted({ exchange, inviteUrl, timeZone, waitingName
       ) : !exchange.isOpen && !blocked ? (
         // WHY lowest priority (owner, 2026-11-14): this card shows only when no other card applies. Slice 10's
         // draw and readiness cards take this slot first; add them above this branch.
-        <JoiningClosedCard />
+        <JoiningClosedCard exchangeId={exchange.id} />
       ) : null}
 
       <section aria-labelledby="next-heading" className="flex flex-col gap-20 rounded-2xl bg-surface-subtle p-24">
@@ -174,18 +174,18 @@ export function ExchangeJustStarted({ exchange, inviteUrl, timeZone, waitingName
         seeAllHref={`/exchanges/${exchange.id}/participants`}
       />
 
-      {inviteUrl || exclusions || draw ? (
-        <OrganiserTools
-          exchangeId={exchange.id}
-          exchangeName={exchange.name}
-          lastJoinDay={lastJoinDay(exchange, timeZone)}
-          inviteUrl={inviteUrl}
-          approvalRequired={exchange.approvalRequired}
-          waitingNames={waitingNames}
-          exclusions={exclusions}
-          draw={draw}
-        />
-      ) : null}
+      {/* WHY always rendered for the organiser: Edit details is always available (GCO-010, slice 13 Q9). */}
+      <OrganiserTools
+        exchangeId={exchange.id}
+        exchangeName={exchange.name}
+        lastJoinDay={lastJoinDay(exchange, timeZone)}
+        inviteUrl={inviteUrl}
+        approvalRequired={exchange.approvalRequired}
+        waitingNames={waitingNames}
+        exclusions={exclusions}
+        draw={draw}
+        editHref={`/exchanges/${exchange.id}/edit`}
+      />
     </div>
   );
 }

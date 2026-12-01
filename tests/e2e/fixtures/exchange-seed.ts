@@ -111,6 +111,16 @@ export async function addRequest(exchangeId: string, person: Person) {
   if (error) throw new Error(`addRequest failed: ${error.message}`);
 }
 
+// Mark an exchange as drawn (state = "drawn") so post-draw locked-field tests don't need to trigger
+// the draw engine. WHY direct update: the draw is covered by draw-reveal-signed-in.spec.ts.
+export async function markDrawn(exchangeId: string) {
+  const { error } = await adminClient()
+    .from("exchanges")
+    .update({ state: "drawn" })
+    .eq("id", exchangeId);
+  if (error) throw new Error(`markDrawn failed: ${error.message}`);
+}
+
 // A member whose list is attached, so Participants reads "Wishlist added" (an empty real wishlist counts). WHY
 // direct inserts: the attach flow is covered by its own specs; deleteTestUser removes the list with its owner.
 export async function attachWishlist(exchangeId: string, person: Person) {

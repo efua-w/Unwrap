@@ -79,6 +79,18 @@ describe("parseAssignment and parseSummary", () => {
     expect(parseAssignment({ assignment_id: A, revealed: "no" })).toBeNull();
   });
 
+  it("also reads the slice 14 shape, and still refuses any extra key", () => {
+    expect(parseAssignment({ assignment_id: A, revealed: true, person_changed: false, waiting: false })).toEqual({
+      assignmentId: A,
+      revealed: true,
+    });
+    expect(
+      parseAssignment({ assignment_id: A, revealed: true, person_changed: false, waiting: false, receiver_member_id: A }),
+    ).toBeNull();
+    expect(parseAssignment({ assignment_id: A, revealed: true, person_changed: false })).toBeNull();
+    expect(parseAssignment({ assignment_id: null, revealed: false, person_changed: false, waiting: true })).toBeNull();
+  });
+
   it("reads the organiser's count and time and caps told at the people", () => {
     const row = { people_count: 8, drawn_at: "2026-11-27T17:00:00+00:00", emails_queued: 8 };
     expect(parseSummary(row)).toEqual({ peopleCount: 8, drawnAt: "2026-11-27T17:00:00+00:00", told: 8 });

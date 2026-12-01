@@ -45,6 +45,9 @@ export async function getMyAssignment(exchangeId: string): Promise<MyAssignment 
   if (error || !data) throw new Error("Could not read your assignment.");
   const row = data[0];
   if (!row) return null;
+  // WHY (GC-017, slice 14): a giver waiting for a repair gets a row with no assignment. Until the waiting state has its
+  // own screen they read as having nobody here, not as an error.
+  if ("waiting" in row && row.waiting === true) return null;
   const parsed = parseAssignment(row);
   if (!parsed) throw new Error("Could not read your assignment.");
   return parsed;

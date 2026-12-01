@@ -36,6 +36,7 @@ function input(template: EmailTemplate, over: Partial<RenderInput> = {}): Render
     scheduleAt: template === "E10" ? JOIN_BY : null,
     peopleCount: template === "E21" ? 6 : template === "E15" ? 2 : null,
     revealed: template === "E24" ? false : null,
+    changes: template === "E11" ? [] : null,
     ...over,
   };
 }
@@ -436,7 +437,9 @@ describe("E15, E23 and E24 (slice 12; boards Email-E15, -E23, -E24)", () => {
   });
 
   it("the codes match the database check on email_outbox.template", () => {
-    const sql = readFileSync("supabase/migrations/20261124192342_scheduled_jobs.sql", "utf8");
+    // WHY the later migration (slice 13): update_exchange drops and recreates the constraint to add E11.
+    // The last file that defines the constraint is the source of truth.
+    const sql = readFileSync("supabase/migrations/20261129145538_update_exchange.sql", "utf8");
     const check = /check \(template in \(([^)]*)\)\)/.exec(sql)?.[1] ?? "";
     const codes = [...check.matchAll(/'(E\d+)'/g)].map((m) => m[1]).sort();
     expect(codes).toEqual([...EMAIL_TEMPLATES].sort());

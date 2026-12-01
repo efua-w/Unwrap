@@ -2468,6 +2468,16 @@
             "description": "480px. Maximum width of a desktop dialog (modal). Mobile uses the full-width bottom sheet. No matching primitive; kept as a raw value."
           },
           {
+            "name": "size/form-max",
+            "token": "size-form-max",
+            "type": "float",
+            "value": 520,
+            "values": {
+              "tokens": 520
+            },
+            "description": "520px. Maximum width of a form column inside the app shell on desktop (edit exchange, reopen joining, etc.). No matching primitive; kept as a raw value."
+          },
+          {
             "name": "size/reading-max",
             "token": "size-reading-max",
             "type": "float",

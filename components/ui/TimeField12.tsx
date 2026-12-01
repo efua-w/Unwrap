@@ -19,6 +19,8 @@ type Props = {
   onChange: (hm: string) => void;
   helper?: string;
   error?: string;
+  /** Disables the picker button (while saving or offline). */
+  disabled?: boolean;
 };
 
 const PERIOD_OPTIONS: readonly { value: Period; label: string }[] = [
@@ -86,7 +88,7 @@ function Listbox({
 // 12-hour time picker with an AM/PM switch (S27 Draw time). A select-only combobox: the field is a
 // button that opens a listbox. The value stays 24-hour so validation, the server action and the
 // summary do not change.
-export function TimeField12({ label, name, value, onChange, helper, error }: Props) {
+export function TimeField12({ label, name, value, onChange, helper, error, disabled }: Props) {
   const id = useId();
   const labelId = `${id}-label`;
   const listId = `${id}-list`;
@@ -167,6 +169,7 @@ export function TimeField12({ label, name, value, onChange, helper, error }: Pro
             aria-labelledby={labelId}
             aria-invalid={hasError || undefined}
             aria-describedby={describedBy}
+            disabled={disabled}
             onClick={() => (mode === "dropdown" ? close() : openWithActive())}
             onKeyDown={onTriggerKey}
             // WHY: Space activates a button on key-up; keydown already handled it.

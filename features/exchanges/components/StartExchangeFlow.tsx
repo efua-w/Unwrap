@@ -7,38 +7,32 @@ import { AuthFrame } from "@/components/auth/AuthFrame";
 import { useNetworkStatus } from "@/components/layout/NetworkStatusProvider";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
-import { DateField } from "@/components/ui/DateField";
-import { Field } from "@/components/ui/Field";
-import { RadioGroup, type RadioOption } from "@/components/ui/RadioGroup";
-import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
+import { RadioGroup } from "@/components/ui/RadioGroup";
 import { Sheet } from "@/components/ui/Sheet";
-import { TimeField12 } from "@/components/ui/TimeField12";
 import { localTodayYmd } from "@/lib/dates/calendar";
-import { formatHm, formatYmdDay, wallClockIn, zoneShortName } from "@/lib/dates/format";
-import { BUDGET_PRESETS, budgetLabel, isBudgetPreset, type BudgetPreset } from "@/lib/money/budget";
+import { formatHm, formatYmdDay, wallClockIn } from "@/lib/dates/format";
+import { budgetLabel, isBudgetPreset } from "@/lib/money/budget";
 import {
-  EXCHANGE_NAME_MAX,
-  EXCHANGE_NOTE_MAX,
   validateBasics,
   validateBudgetAndDates,
-  type DrawMode,
   type ExchangeErrors,
   type FieldKey,
 } from "@/lib/validation/exchange";
 import { createExchange } from "../actions";
-import { DRAW_MODE_OPTIONS, EXCHANGE_COPY, TAKING_PART_OPTIONS, WHO_CAN_JOIN_OPTIONS, errorLine } from "../copy";
-import { runSummary } from "../summary";
+import { EXCHANGE_COPY, TAKING_PART_OPTIONS, WHO_CAN_JOIN_OPTIONS } from "../copy";
+import {
+  BasicsFields,
+  DatesFields,
+  FOCUS_ORDER,
+  INPUT_NAME,
+  type ExchangeFieldsSetter,
+  type ExchangeFieldsState,
+} from "./ExchangeFields";
 
 type Step = 1 | 2 | 3;
 
-type FormState = {
-  name: string;
-  note: string;
-  budget: BudgetPreset | "";
-  joinByDate: string;
-  giftDay: string;
-  drawMode: DrawMode;
-  drawTime: string;
+// WHY using ExchangeFieldsState (extracted): the create and edit flows share field definitions.
+type FormState = ExchangeFieldsState & {
   takingPart: "yes" | "no";
   joinRule: "anyone" | "approve";
 };
@@ -55,25 +49,6 @@ const INITIAL: FormState = {
   drawTime: "18:00",
   takingPart: "yes",
   joinRule: "anyone",
-};
-
-const BUDGET_OPTIONS: readonly RadioOption<BudgetPreset>[] = BUDGET_PRESETS.map((value) => ({
-  value,
-  label: budgetLabel(value),
-}));
-
-// WHY the date rules clear together: moving any one date can fix or break the others.
-const DATE_FIELDS: readonly FieldKey[] = ["joinBy", "giftDay", "drawTime"];
-
-// Fields in the order they appear, so the first error is the one that takes focus.
-const FOCUS_ORDER: readonly FieldKey[] = ["name", "note", "budget", "joinBy", "giftDay", "drawTime"];
-const INPUT_NAME: Record<FieldKey, string> = {
-  name: "name",
-  note: "note",
-  budget: "budget",
-  joinBy: "joinByDate",
-  giftDay: "giftDay",
-  drawTime: "drawTime",
 };
 
 // S26 Org-Basics-*, S27 Org-Budget-*, S28 Org-Review-* (GCO-001, GCO-002, GCO-003). Three steps in
@@ -214,7 +189,6 @@ export function StartExchangeFlow() {
     setStep(next);
   };
 
-  const err = (field: FieldKey) => (errors[field] ? errorLine(field, errors[field]) : undefined);
   const copy = EXCHANGE_COPY.flow;
 
   return (
@@ -239,31 +213,9 @@ export function StartExchangeFlow() {
         }
       >
         {step === 1 ? (
-          <div className="flex flex-col gap-20">
-            <Field
-              label={copy.basics.nameLabel}
-              name="name"
-              autoComplete="off"
-              placeholder={copy.basics.namePlaceholder}
-              helper={copy.basics.nameHelper}
-              maxLength={EXCHANGE_NAME_MAX}
-              error={err("name")}
-              value={form.name}
-              onChange={(e) => set("name", e.target.value, ["name"])}
-            />
-            <Field
-              label={copy.basics.noteLabel}
-              name="note"
-              multiline
-              placeholder={copy.basics.notePlaceholder}
-              maxLength={EXCHANGE_NOTE_MAX}
-              error={err("note")}
-              value={form.note}
-              onChange={(e) => set("note", e.target.value, ["note"])}
-            />
-          </div>
+          <BasicsFields form={form} set={set as ExchangeFieldsSetter} errors={errors} />
         ) : step === 2 ? (
-          <DatesStep form={form} set={set} err={err} timeZone={timeZone} showSummary={Object.keys(errors).length === 0} />
+          <DatesStep form={form} set={set} errors={errors} timeZone={timeZone} showSummary={Object.keys(errors).length === 0} />
         ) : (
           <div className="flex flex-col gap-32">
             <RadioGroup
@@ -312,76 +264,32 @@ export function StartExchangeFlow() {
 type StepProps = {
   form: FormState;
   set: <K extends keyof FormState>(key: K, value: FormState[K], clears?: readonly FieldKey[]) => void;
-  err: (field: FieldKey) => string | undefined;
+  errors: ExchangeErrors;
 };
 
 function DatesStep({
   form,
   set,
-  err,
+  errors,
   timeZone,
   showSummary,
 }: StepProps & { timeZone: string; showSummary: boolean }) {
-  const copy = EXCHANGE_COPY.flow.dates;
-  const summary = showSummary ? runSummary(form) : null;
   // WHY: past days cannot be picked (owner decision 2026-11-12); today stays pickable. The validation still guards the server.
   const [minDay] = useState(() => localTodayYmd());
+  // WHY a wrapper: FormState extends ExchangeFieldsState but includes extra keys (takingPart, joinRule).
+  // The DatesFields setter only touches ExchangeFieldsState keys, so casting is safe.
+  const datesSet: ExchangeFieldsSetter = (key, value, clears) => {
+    set(key as keyof FormState, value as FormState[keyof FormState], clears);
+  };
   return (
-    <div className="flex flex-col gap-32">
-      <RadioGroup
-        legend={copy.budgetLegend}
-        name="budget"
-        options={BUDGET_OPTIONS}
-        // WHY "" until chosen: no preset is preselected, so a skipped choice is caught (S27).
-        value={form.budget}
-        onChange={(value) => set("budget", value, ["budget"])}
-        error={err("budget")}
-      />
-      <div className="flex flex-col gap-20">
-        <div className="grid grid-cols-1 gap-20 md:grid-cols-2 md:items-start md:gap-16">
-          <DateField
-            label={copy.joinBy}
-            name="joinByDate"
-            min={minDay}
-            error={err("joinBy")}
-            value={form.joinByDate}
-            onChange={(ymd) => set("joinByDate", ymd, DATE_FIELDS)}
-          />
-          <DateField
-            label={copy.giftDay}
-            name="giftDay"
-            min={minDay}
-            error={err("giftDay")}
-            value={form.giftDay}
-            onChange={(ymd) => set("giftDay", ymd, DATE_FIELDS)}
-          />
-        </div>
-        <SegmentedTabs
-          kind="choice"
-          legend={copy.drawLegend}
-          name="drawMode"
-          options={DRAW_MODE_OPTIONS}
-          value={form.drawMode}
-          onChange={(value) => set("drawMode", value, DATE_FIELDS)}
-        />
-        {form.drawMode === "at_join_by" ? (
-          <TimeField12
-            label={copy.drawTime}
-            name="drawTime"
-            helper={copy.drawTimeHelper}
-            error={err("drawTime")}
-            value={form.drawTime}
-            onChange={(hm) => set("drawTime", hm, DATE_FIELDS)}
-          />
-        ) : null}
-      </div>
-      {summary ? (
-        <section aria-label={copy.summaryLabel} className="flex flex-col gap-8 rounded-xl bg-surface-subtle p-16">
-          <p className="text-body-base-regular text-text-default">{summary}</p>
-          <p className="text-body-sm-regular text-text-muted">{copy.zoneLine(zoneShortName(new Date(), timeZone))}</p>
-        </section>
-      ) : null}
-    </div>
+    <DatesFields
+      form={form}
+      set={datesSet}
+      errors={errors}
+      timeZone={timeZone}
+      minDay={minDay}
+      showSummary={showSummary}
+    />
   );
 }
 

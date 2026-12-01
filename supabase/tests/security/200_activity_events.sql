@@ -204,10 +204,12 @@ select ok(
 -- 4. The kinds, in order: the two people events (AC-20) and, from slice 10, names_drawn (no subject, GC-007).
 -- WHY three more (slice 12, owner decision Q1 2026-11-24): join_by_reminder, event_reminder and exchange_completed, each with
 -- no subject. Tests 390 and 400 prove who gets them.
+-- WHY one more (slice 13, owner decision Q8 2026-11-29): details_changed, also with no subject — the check on
+-- activity_events ties a subject to member_joined and join_requested only, so a null subject for details_changed passes.
 select is(
   (select string_agg(enumlabel, ',' order by enumsortorder) from pg_enum where enumtypid = 'public.activity_kind'::regtype),
-  'member_joined,join_requested,names_drawn,join_by_reminder,event_reminder,exchange_completed',
-  'the only event kinds are member_joined, join_requested, names_drawn, join_by_reminder, event_reminder and exchange_completed');
+  'member_joined,join_requested,names_drawn,join_by_reminder,event_reminder,exchange_completed,details_changed',
+  'the only event kinds are member_joined, join_requested, names_drawn, join_by_reminder, event_reminder, exchange_completed and details_changed');
 
 -- 5-6. RLS is on and nobody has a grant, so a direct read or write is refused outright (AC-18, AC-19).
 select ok(

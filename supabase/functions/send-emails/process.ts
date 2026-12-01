@@ -60,6 +60,10 @@ export function parseDueRow(raw: unknown): { id: string; row: DueRow | null; cod
       scheduleAt: str(r.draw_at),
       peopleCount: typeof r.people_count === "number" ? r.people_count : null,
       revealed: typeof r.revealed === "boolean" ? r.revealed : null,
+      // E11 only: array of {field, was, now} describing what changed (never a giver/receiver).
+      changes: Array.isArray(r.changes)
+        ? (r.changes as Array<{ field: string; was: string; now: string }>)
+        : null,
     },
   };
 }
