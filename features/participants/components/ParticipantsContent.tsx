@@ -72,7 +72,7 @@ export async function ParticipantsContent({ id, viewerId, viewerName }: { id: st
   try {
     [people, requests] = await Promise.all([getParticipants(id), getJoinRequestsWithEmail(id)]);
     // WHY only while open: "Invite more people" needs a link worth sharing (the same rule as the exchange page).
-    if (exchange.isOpen) inviteUrl = await buildInviteUrl(detail.inviteToken);
+    if (exchange.isOpen || exchange.reopenedUntil) inviteUrl = await buildInviteUrl(detail.inviteToken);
   } catch {
     return (
       <div className="flex flex-col gap-24 md:max-w-reading-max">
@@ -107,8 +107,11 @@ export async function ParticipantsContent({ id, viewerId, viewerName }: { id: st
         inviteUrl={inviteUrl}
         approvalRequired={exchange.approvalRequired}
         canManage={exchange.canManagePeople}
+        // WHY (GCO-007 Edge, owner Q15): once names are drawn, Remove also fixes the pairs, and its sheet says so.
+        drawn={exchange.state === "drawn" || exchange.state === "event_passed"}
+        // WHY no Nudge once names are drawn (GCO-008): the database refuses it then, and "Remove" now also works after the draw.
         nudge={
-          readiness
+          readiness && !(exchange.state === "drawn" || exchange.state === "event_passed")
             ? {
                 organiserFirst: firstName(viewerName),
                 drawDay: exchange.drawMode === "at_join_by" && exchange.drawAt ? formatDay(new Date(exchange.drawAt), timeZone) : null,

@@ -13,6 +13,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { InvitePeopleSheet } from "@/features/exchanges/components/InvitePeopleSheet";
 import { firstName } from "@/features/joining/copy";
+import { REMOVE_AFTER_COPY } from "@/features/exchanges/repair-copy";
 import { approveJoinRequest, declineJoinRequest, removeMember, type DecideResult } from "../actions";
 import { NUDGE_COPY, PARTICIPANTS_COPY } from "../copy";
 import { memberSubline, requestSubline } from "../format";
@@ -33,6 +34,8 @@ type Props = {
   approvalRequired: boolean;
   /** False once the exchange is past joining (drawn, ended): Approve and Remove are always refused then. Decline stays. */
   canManage: boolean;
+  /** Names are drawn: the Remove sheet says the pairs are fixed as part of removing (GCO-007 Edge). */
+  drawn?: boolean;
   /**
    * What Nudge needs (GCO-008), or null when readiness could not be read: then no Nudge is offered. `recentIds` are the
    * member ids nudged by anyone in the last 12 hours.
@@ -51,7 +54,7 @@ const MIN_PEOPLE = 3;
 // pair (AC-12, AC-17, AC-41; owner decision 2026-11-15 for the addresses).
 // WHY the page re-reads after every change instead of editing local state: the database decides who is in,
 // so the list shown is always the one it returns.
-export function ParticipantsView({ exchangeId, exchangeName, requests, people, alone, lastJoinDay, inviteUrl, approvalRequired, canManage, nudge }: Props) {
+export function ParticipantsView({ exchangeId, exchangeName, requests, people, alone, lastJoinDay, inviteUrl, approvalRequired, canManage, drawn = false, nudge }: Props) {
   const copy = PARTICIPANTS_COPY;
   const router = useRouter();
   const toast = useToast();
@@ -336,7 +339,13 @@ export function ParticipantsView({ exchangeId, exchangeName, requests, people, a
         onClose={() => setRemoveOpen(false)}
         variant="destructive"
         title={removing ? copy.removeTitle(firstName(removing.name), exchangeName) : ""}
-        description={removing ? copy.removeBody(firstName(removing.name), removing.email) : undefined}
+        description={
+          removing
+            ? drawn
+              ? REMOVE_AFTER_COPY.body(firstName(removing.name), removing.email)
+              : copy.removeBody(firstName(removing.name), removing.email)
+            : undefined
+        }
         busy={removeBusy}
         footer={
           <>

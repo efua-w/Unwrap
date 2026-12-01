@@ -266,7 +266,7 @@ select is(
   || '/' || pg_get_function_result('public.dismiss_join_request(uuid)'::regprocedure),
   'TABLE(people_count integer, pairs_excluded integer, emails_queued integer, drawn_now boolean)'
   || '/' || 'TABLE(people_count integer, drawn_at timestamp with time zone, emails_queued integer)'
-  || '/' || 'TABLE(assignment_id uuid, revealed boolean)'
+  || '/' || 'TABLE(assignment_id uuid, revealed boolean, person_changed boolean, waiting boolean)'
   || '/' || 'TABLE(display_name text, avatar_path text, list_state text, most_wanted jsonb)'
   || '/' || 'timestamp with time zone'
   || '/' || 'void',
@@ -381,10 +381,14 @@ select is(
   || '/' || (select draw_round::text from public.exchanges where id = current_setting('test.ex_p')::uuid),
   '5/2/0/false/5/4/5/1', 'a second draw writes nothing and queues nothing, and the round stays 1');
 
--- 14. AC-8: once drawn, joining, asking, approving, removing, changing pairs and nudging are all refused (22023,
--- hint closed). A pending request is written directly for Mo so approve has something to refuse.
+-- 14. AC-8: once drawn, joining, asking, approving, changing pairs and nudging are all refused (22023, hint closed).
+-- A pending request is written directly for Mo so approve has something to refuse.
 -- WHY no invite here (owner decision 2026-11-23): send_email_invite is revoked from signed-in users (20261117213330), so it
 -- answers 42501 before any state check; test 230 covers that.
+-- WHY remove_member is not checked here (slice 14, GCO-007 Edge, Q15): removing a member after the draw is now
+-- intentionally allowed, and runs a blind repair — the opposite of "refused". That behaviour, including the repair it
+-- triggers, is covered in full by 445_remove_after_draw.sql; calling it here would remove Bola and break every
+-- downstream assertion in this file that still expects her as an active member of a 5-person pool.
 do $fx$ begin
   insert into public.join_requests (exchange_id, user_id) values (current_setting('test.ex_p')::uuid, pg_temp.u(12));
 end $fx$;
@@ -393,11 +397,10 @@ select is(
   || '/' || pg_temp.val_as(pg_temp.u(15), format('public.request_to_join(%L)', current_setting('test.tok_p')))
   || '/' || pg_temp.run_as(pg_temp.u(1), format('select public.approve_join_request(%L)',
       (select id from public.join_requests where exchange_id = current_setting('test.ex_p')::uuid and user_id = pg_temp.u(12) and status = 'pending')))
-  || '/' || pg_temp.run_as(pg_temp.u(1), format('select public.remove_member(%L)', pg_temp.mid(current_setting('test.ex_p'), 'Bola')))
   || '/' || pg_temp.run_as(pg_temp.u(1), format('select public.save_exclusions(%L, array[]::uuid[], array[]::uuid[])', current_setting('test.ex_p')))
   || '/' || pg_temp.run_as(pg_temp.u(1), format('select count(*) from public.send_nudge(%L, array[%L]::uuid[])', current_setting('test.ex_p'), pg_temp.mid(current_setting('test.ex_p'), 'Bola'))),
-  'err:22023:closed/err:22023:closed/err:22023:closed/err:22023:closed/err:22023:closed/err:22023:closed',
-  'after the draw join, ask, approve, remove, save pairs and nudge are refused (22023, closed)');
+  'err:22023:closed/err:22023:closed/err:22023:closed/err:22023:closed/err:22023:closed',
+  'after the draw join, ask, approve, save pairs and nudge are refused (22023, closed)');
 
 -- 15. AC-8, as changed by slice 11 (owner decision 2026-11-23 Q1): after the draw a list can be attached ONLY when nothing is
 -- attached (test 360 covers the whole rule). Bola has nothing attached, so attaching works; then she has something attached

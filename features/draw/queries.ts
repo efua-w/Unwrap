@@ -3,8 +3,8 @@ import { fromView } from "@/features/exchanges/queries";
 import type { BudgetPreset } from "@/lib/money/budget";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/validation/wishlist";
-import { parseAssignment, parseBlockedReason, parseSummary } from "./format";
-import type { DrawBlockReason, DrawSummary, MyAssignment } from "./types";
+import { parseAssignmentState, parseBlockedReason, parseSummary } from "./format";
+import type { AssignmentState, DrawBlockReason, DrawSummary, MyAssignment } from "./types";
 
 // Reads for the draw (GCO-012, GC-013, GC-014). Each is a narrow database function. WHY mapped by a strict parser: the
 // organiser's answer is a count and a moment, the giver's is an id and a flag, and neither can carry a person.
@@ -36,21 +36,24 @@ export async function getDrawBlockedReason(exchangeId: string): Promise<DrawBloc
   return reason;
 }
 
-// The caller's own current assignment, or null for everyone who gives to nobody here (an organiser who only organises,
-// a requester, an outsider). It holds no name: the reveal page fetches that after the person asks.
-export async function getMyAssignment(exchangeId: string): Promise<MyAssignment | null> {
-  if (!isUuid(exchangeId)) return null;
+// The caller's own assignment state: their current assignment (or null for everyone who gives to nobody here: an organiser
+// who only organises, a requester, an outsider) and whether they are waiting for a repair (GC-017, slice 14). It holds no
+// name: the reveal page fetches that after the person asks.
+export async function getMyAssignmentState(exchangeId: string): Promise<AssignmentState> {
+  if (!isUuid(exchangeId)) return { assignment: null, waiting: false };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_my_assignment", { p_exchange: exchangeId });
   if (error || !data) throw new Error("Could not read your assignment.");
   const row = data[0];
-  if (!row) return null;
-  // WHY (GC-017, slice 14): a giver waiting for a repair gets a row with no assignment. Until the waiting state has its
-  // own screen they read as having nobody here, not as an error.
-  if ("waiting" in row && row.waiting === true) return null;
-  const parsed = parseAssignment(row);
+  if (!row) return { assignment: null, waiting: false };
+  const parsed = parseAssignmentState(row);
   if (!parsed) throw new Error("Could not read your assignment.");
   return parsed;
+}
+
+// The current assignment alone, for callers that treat a waiting giver like one with nobody here (Reveal has nothing to open).
+export async function getMyAssignment(exchangeId: string): Promise<MyAssignment | null> {
+  return (await getMyAssignmentState(exchangeId)).assignment;
 }
 
 // What Reveal prints around the person: the exchange's name, budget and gift day. The page is for a giver whose exchange

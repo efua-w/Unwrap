@@ -13,6 +13,7 @@ import { budgetLabel } from "@/lib/money/budget";
 import { EXCHANGE_COPY } from "../copy";
 import type { MemberExchange } from "../types";
 import { ExchangeDetailHeader } from "./ExchangeDetailHeader";
+import { LeaveSheet } from "./LeaveSheet";
 import { PeopleSection } from "./PeopleSection";
 import { YourPart } from "./YourPart";
 
@@ -23,7 +24,7 @@ type Props = {
 };
 
 // S14 participant view before the draw (GC-013). Boards: Exchange-Detail-before and -nolist (m, d). Left out
-// on purpose: the invite link (organiser-only, AC-24), Leave exchange (slice 14) and any list status of other
+// on purpose: the invite link (organiser-only, AC-24) and any list status of other
 // people (AC-20). The "Add your wishlist" action card shows while the member has no list (owner Q4, 2026-11-22).
 // WHY no "not available" here: the page only renders this for an active member.
 export function ExchangeMemberView({ exchange, timeZone }: Props) {
@@ -124,6 +125,9 @@ export function ExchangeMemberView({ exchange, timeZone }: Props) {
             <p className="whitespace-pre-line break-words text-body-base-regular text-text-secondary">{exchange.note}</p>
           </section>
         ) : null}
+
+        {/* GC-017 (board Exchange-Leave-before-m): a participant may leave before the draw. WHY never on the organiser's page. */}
+        <LeaveSheet exchangeId={exchange.id} exchangeName={exchange.name} organiserFirst={organiserFirst} drawn={false} />
 
         {card("tray")}
       </div>

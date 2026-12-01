@@ -5,6 +5,7 @@ import { LoadError } from "@/features/exchanges/components/LoadError";
 import { NotAvailable } from "@/features/exchanges/components/NotAvailable";
 import { EXCHANGE_COPY } from "@/features/exchanges/copy";
 import { getOrganiserExchange } from "@/features/exchanges/queries";
+import { REDRAW_DONE_COPY } from "@/features/exchanges/repair-copy";
 import { DetailRows } from "@/features/joining/components/DetailRows";
 import { InviteFrame } from "@/features/joining/components/InviteFrame";
 import { formatYmdDay, zoneShortName } from "@/lib/dates/format";
@@ -17,7 +18,7 @@ import { getDrawSummary } from "../queries";
 // Q10): everyone else, and an exchange that is not drawn, gets the same "isn't available" as any other missing exchange
 // (GC-029). WHY the organiser's page has a count and a time and nothing else: nobody can see who got whom, not even the
 // organiser, and no function gives them a pair. WHY the frame wraps every state: the page is standalone (wordmark and ×).
-export async function DrawnContent({ id, viewerId }: { id: string; viewerId: string }) {
+export async function DrawnContent({ id, viewerId, again = false }: { id: string; viewerId: string; again?: boolean }) {
   const close = { href: `/exchanges/${id}`, label: DRAW_COPY.closeLabel };
   let loaded;
   try {
@@ -63,8 +64,9 @@ export async function DrawnContent({ id, viewerId }: { id: string; viewerId: str
     >
       <div className="flex flex-col gap-8">
         <span className="break-words text-body-sm-semibold text-text-muted">{exchange.name}</span>
-        <h1 className="text-heading-2">{copy.drawnTitle}</h1>
-        <p className="text-body-base-regular text-text-secondary">{drawnBody(summary)}</p>
+        {/* GCO-011 (board Org-Drawn-redraw): after a full re-draw the page says so, and that people whose person changed got an extra line. */}
+        <h1 className="text-heading-2">{again ? REDRAW_DONE_COPY.title : copy.drawnTitle}</h1>
+        <p className="text-body-base-regular text-text-secondary">{again ? REDRAW_DONE_COPY.body : drawnBody(summary)}</p>
       </div>
       <DetailRows
         rows={[

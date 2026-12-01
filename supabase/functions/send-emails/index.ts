@@ -54,6 +54,20 @@ Deno.serve(async (request) => {
     return text ? JSON.parse(text) : null;
   };
 
+  const restFirst = async (table: string, query: string): Promise<Record<string, unknown> | null> => {
+    try {
+      const response = await fetch(`${supabaseUrl}/rest/v1/${table}?${query}&limit=1`, {
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+      });
+      if (!response.ok) return null;
+      const rows: unknown = await response.json();
+      const first = Array.isArray(rows) ? rows[0] : null;
+      return typeof first === "object" && first !== null ? (first as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  };
+
   const ports: Ports = {
     appBaseUrl,
     claim: async (limit) => {
@@ -66,9 +80,25 @@ Deno.serve(async (request) => {
       return Promise.all(
         rows.map(async (raw) => {
           const r = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
-          if (r.template !== "E11") return raw;
-          const payload = (await rpc("get_outbox_payload", { p_id: r.id })) as Record<string, unknown> | null;
-          return { ...r, changes: Array.isArray(payload?.changes) ? payload.changes : null };
+          if (r.template === "E11") {
+            const payload = (await rpc("get_outbox_payload", { p_id: r.id })) as Record<string, unknown> | null;
+            return { ...r, changes: Array.isArray(payload?.changes) ? payload.changes : null };
+          }
+          // Slice 14 (GC-017): E19's "your person changed" flag, E16's leaver and E22's budget and gift day. WHY best effort:
+          // claim_due_emails does not carry them, and a miss only drops the extra line, name or rows; the email still sends and
+          // names nobody it should not. docs/tasks/slice-14.md lists the database follow-up that makes this exact.
+          if (r.template === "E19" || r.template === "E16") {
+            const payload = (await rpc("get_outbox_payload", { p_id: r.id }).catch(() => null)) as Record<string, unknown> | null;
+            if (r.template === "E19") return { ...r, person_changed: payload?.person_changed === true };
+            const leaver = typeof payload?.subject_user_id === "string" ? payload.subject_user_id : null;
+            const name = leaver ? await restFirst("profiles", `id=eq.${encodeURIComponent(leaver)}&select=display_name`) : null;
+            return { ...r, other_name: typeof name?.display_name === "string" ? name.display_name : null };
+          }
+          if (r.template === "E22" && typeof r.exchange_id === "string") {
+            const x = await restFirst("exchanges", `id=eq.${encodeURIComponent(r.exchange_id)}&select=budget_preset,gift_day`);
+            return { ...r, budget_preset: x?.budget_preset ?? null, gift_day: x?.gift_day ?? null };
+          }
+          return raw;
         }),
       );
     },

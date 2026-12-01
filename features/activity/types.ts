@@ -10,10 +10,22 @@ export type ActivityKind =
   | "names_drawn"
   | "join_by_reminder"
   | "event_reminder"
-  | "exchange_completed";
+  | "exchange_completed"
+  | "names_drawn_again"
+  | "person_changed"
+  | "joining_reopened";
 
 /** The kinds with no subject: the row says what happened and names no person (a reminder, a draw, a completion). */
-export const SUBJECTLESS_KINDS: readonly ActivityKind[] = ["names_drawn", "join_by_reminder", "event_reminder", "exchange_completed"];
+// names_drawn_again, person_changed and joining_reopened (slice 14, GC-007, GC-017) name nobody either: a changed person is never named.
+export const SUBJECTLESS_KINDS: readonly ActivityKind[] = [
+  "names_drawn",
+  "join_by_reminder",
+  "event_reminder",
+  "exchange_completed",
+  "names_drawn_again",
+  "person_changed",
+  "joining_reopened",
+];
 
 /** One event as get_my_activity returns it. `createdAt` stays the database's own string so a keyset
  *  cursor built from it keeps its microseconds. */

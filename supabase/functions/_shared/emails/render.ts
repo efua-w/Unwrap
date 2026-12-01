@@ -222,6 +222,9 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
           `Names have been drawn for ${exchange}. Open Unwrap to see who you're buying for. ${
             organiserIsReader ? "Only you will see it." : `Only you will see it, not even ${other}.`
           }`,
+          // WHY only for the reader whose person changed (GCO-012, GC-017): everyone else gets the same email as the first draw.
+          // The line never says who they had or have now.
+          ...(input.personChanged === true ? ["Your person has changed."] : []),
         ],
         cta: { label: "Reveal who you got", url: revealLink(base, input.exchangeId) },
         tip: "Tip: make sure nobody's looking over your shoulder.",
@@ -299,6 +302,50 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
         reason: `You're getting this because you're in ${exchange}.`,
       };
     }
+    case "E16": {
+      // E16 "Someone left: the pairs need fixing" (GC-017, board Email-E16, slice 14). WHY the leaver's name and no one else's
+      // (owner Q6a): the organiser already knows who left. The button names the repair, never a pair. Always sent, so no
+      // settings link. A missing name reads "Someone", and an unknown kind reads "Choose what to do".
+      const leaver = other || "Someone";
+      const label =
+        input.repairKind === "rematch"
+          ? "Fix the pairs"
+          : input.repairKind === "redraw"
+            ? "Draw all names again"
+            : input.repairKind === "assign"
+              ? "Give them someone"
+              : "Choose what to do";
+      return {
+        subject: `${leaver} left ${exchange}`,
+        preview: "Someone needs a new person to buy for.",
+        heading: "Someone needs a new person",
+        greeting: greeting(input.toName),
+        paragraphs: [
+          `${leaver} has left ${exchange}, so one person no longer has someone to buy for.`,
+          "Confirm a new match and we'll pair them with the person who lost their giver. You won't see who gets whom.",
+        ],
+        cta: { label, url: exchangeLink(base, input.exchangeId) },
+        signoff: "Happy gifting,",
+        reason: `You're getting this because you're organising ${exchange}.`,
+      };
+    }
+    case "E22":
+      // E22 "Your person has changed" (GC-017, owner Q14, board Email-E22, slice 14). WHY it names nobody: not the old person and
+      // not the new one; Reveal shows them to this giver only. Always sent ("so nobody buys for the wrong person"), so no settings link.
+      return {
+        subject: `Your person for ${exchange} has changed`,
+        preview: "Open Unwrap to see who you're buying for now.",
+        details: drawDetails(input),
+        heading: "You have a new person",
+        greeting: greeting(input.toName),
+        paragraphs: [
+          `The group in ${exchange} changed, so you've been given someone new to buy for.`,
+          "Open Unwrap to see who it is. Only you will see it.",
+        ],
+        cta: { label: "Reveal who you got", url: revealLink(base, input.exchangeId) },
+        signoff: "Happy gifting,",
+        reason: `You're getting this because you're taking part in ${exchange}.`,
+      };
     case "E12":
       return {
         subject: `You're no longer in ${exchange}`,

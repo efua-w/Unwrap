@@ -191,7 +191,10 @@ export function EditExchangeForm({ exchangeId, initial, timeZone }: Props) {
         ? // After draw: only validate the unlocked fields (budget and gift day).
           isBudgetPreset(form.budget)
           ? form.giftDay
-            ? {}
+            ? // WHY (GCO-010, owner Q9): while joining is reopened the join-by is editable; the database checks it is ahead and before the gift day.
+              initial.joinByReopened && !form.joinByDate
+              ? { joinBy: "missing" as const }
+              : {}
             : { giftDay: "missing" as const }
           : { budget: "missing" as const }
         : validateBudgetAndDates(
@@ -229,6 +232,7 @@ export function EditExchangeForm({ exchangeId, initial, timeZone }: Props) {
         minDay={locked ? undefined : minDay}
         disabled={busy || !online}
         lockedDates={locked}
+        joinByEditable={locked && initial.joinByReopened}
       />
 
       {/* Notify toggle */}

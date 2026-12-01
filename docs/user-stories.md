@@ -755,6 +755,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 **Updated in v1.1:** pair repairs are blind; adds the full re-draw, the only-2-left choice and the after-the-event assignment.
 
+**Updated 2026-12-01 (slice 14, decided by Tobechukwu Olih, owner answers Q1–Q15):** the giver loses their person immediately on Leave, with a neutral no-name message (Q1); several leavers before the organiser acts share one line, "{name} and {name} left. {n} people need someone new to buy for." (Q3); the organiser gets the fix as an email (E16), the leaver gets a toast only, and a reopen is recorded in Activity only, with no email (Q6); Cancel exchange is out of this slice entirely (GCO-013, slice 15) — the only-2-left path offers Invite more people only, with no Cancel option here; Give them someone… can be refused when nobody is eligible (every remaining person already excluded), and the organiser is then offered a one-off option to override the exclusions for that assignment only (Q12); the affected giver is told by email (E22, "Your person has changed") and in-app, next time they open the exchange (Q14).
+
 **As Participant, I want to** leave an exchange I joined, **so that** I can exit without spoiling it for others.
 
 #### Context
@@ -766,27 +768,29 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 - Explain consequences; Leave exchange / Keep.
 - Before the draw: the person leaves; nothing else changes.
-- After the draw, before the event: the organiser sees "{name} left. One person needs someone new to buy for." and Fix the pairs…. Confirming re-matches the giver who lost their person to the person who lost their giver, blindly. Everyone else stays paired.
-- Re-match impossible (the leaver and their giver had drawn each other): the organiser sees "{name} left. Names need to be drawn again." and Draw all names again… (GCO-011). Only before the event.
-- Only 2 people left: the organiser chooses Invite more people (GCO-007: joining reopens with a new join-by, then a full re-draw) or Cancel exchange (GCO-013). Only before the event.
-- After the event, before completion: the organiser sees "{name} left. One person needs someone new to buy for." and Give them someone…. The system picks a person at random (never the giver, never an excluded pair). The confirmation says "Someone will end up with two givers. We won't say who."
-- Only the giver who has someone new is told ("Your person has changed", GC-014).
-- The organiser can't leave; they hand over (GCO-014) or cancel (GCO-013).
+- After the draw, before the event: the giver who lost their person loses them at once, with no name shown, and reads as waiting for a repair. The organiser is emailed (E16) "{name} left. One person needs someone new to buy for." (or the several-leavers line, Q3) and sees Fix the pairs… on the exchange page and on their Exchanges list row (Q10). Confirming re-matches the giver who lost their person to the person who lost their giver, blindly. Everyone else stays paired. The leaver gets a toast only, not an email (Q6).
+- Re-match impossible (the leaver and their giver had drawn each other): the organiser's email and repair block read "{name} left. Names need to be drawn again." and offer Draw all names again… (GCO-011). Only before the event.
+- Only 2 people left: the organiser is offered Invite more people (GCO-007: joining reopens with a new join-by, then a full re-draw). There is no Cancel option in this slice (GCO-013 ships in slice 15).
+- After the event, before completion: the organiser sees "{name} left. One person needs someone new to buy for." and Give them someone…. The system picks a person at random (never the giver, never an excluded pair). The confirmation says "Someone will end up with two givers. We won't say who." When every remaining person is excluded from the open giver, the organiser instead sees a refusal with no change made, and a one-off option to override the exclusions and assign anyway (Q12).
+- The giver who has someone new is told by email (E22) and in-app the next time they open the exchange ("Your person has changed", GC-014, Q14).
+- The organiser can't leave; they hand over (GCO-014) or cancel (GCO-013), neither built this slice.
 
 #### Edge cases — Non-standard scenarios
 
 - Leaving before the draw drops the group below 3 → allowed; the draw is blocked until more people join (GCO-011).
-- Several people leave before the organiser confirms → one repair covers all of them; a full re-draw is offered if a blind re-match can't cover everyone.
+- Several people leave before the organiser confirms → one repair covers all of them, with the several-leavers line (Q3); a full re-draw is offered if a blind re-match can't cover everyone.
 - Complete exchange → Leave isn't offered (GCO-015).
 - Someone who left can rejoin through the invite link under the normal join rules (decided 2026-11-03 by Tobechukwu Olih).
 
 #### RAIDS — Risks, Assumptions, Issues, Dependencies
 
 - Risk (High): any repair that names people would reveal pairs. Repairs are confirmed without names.
+- Risk: the only-2-left body still ends "…or cancel the exchange." in the approved board even though Cancel isn't built this slice; the line is trimmed to drop that promise until GCO-013 ships (owner decision 2026-12-01).
 
 #### Content
 
 - "{name} left. One person needs someone new to buy for."
+- "{name} and {name} left. {n} people need someone new to buy for." (several leavers, Q3)
 - "{name} left. Names need to be drawn again."
 - "Someone will end up with two givers. We won't say who."
 
@@ -1489,6 +1493,8 @@ Organiser is a participant with all participant abilities, unless they chose "No
 
 **Updated in v1.1:** removed people are emailed; removal after the draw uses the blind repairs; adds reopening joining when only 2 are left.
 
+**Updated 2026-12-01 (slice 14, decided by Tobechukwu Olih, owner answers Q1–Q15):** reopening joining is manual for "When I choose" exchanges — the organiser starts it, it doesn't trigger itself (Q8). The organiser can edit the join-by date while joining is reopened (Q9). A reopen writes an Activity event only; nobody is emailed for it (Q6). Removing someone after the draw runs an inline re-match only through this screen; the full re-draw and after-the-event assignment are reached from the exchange page's repair block, not from here (Q15). Cancel exchange is not built this slice (GCO-013, slice 15), so there is no Cancel option anywhere on this screen, including in the only-2-left card.
+
 **As Organiser, I want to** approve or decline join requests and remove people, **so that** the right people are in.
 
 #### Context
@@ -1501,16 +1507,18 @@ Organiser is a participant with all participant abilities, unless they chose "No
 - Remove person… (confirms first); Invite more people.
 - A removed person gets an email: "You're no longer in {exchange}. Your wishlist is still yours to use." It gives no reason and doesn't name the organiser.
 - Never shows who drew whom.
-- Only 2 left after the draw (GC-017) → Invite more people… asks for a new join-by (before the event). Joining reopens: the invite link works again, joins follow the approval setting, and everyone taking part is told "Joining is open again until {date}. Names will be drawn again after that." At the new join-by, all names are drawn again (GCO-011).
+- Only 2 left after the draw (GC-017) → Invite more people… asks for a new join-by (before the event). Joining reopens: the invite link works again, joins follow the approval setting, and everyone taking part is told "Joining is open again until {date}. Names will be drawn again after that." At the new join-by, all names are drawn again (GCO-011). No Cancel option here this slice (Q4/Q13).
+- Removing someone after the draw → the same inline rematch as someone leaving, when a rematch is possible (GC-017, Q15). When it isn't, or the remaining repair needs the full re-draw or after-the-event assignment, that is left as a repair block on the exchange page and the Exchanges list row (Q10, Q15).
 
 #### Edge cases — Non-standard scenarios
 
 - Remove blocked mid-draw.
-- Removing someone after the draw → the same blind repairs as someone leaving (GC-017).
+- Removing someone after the draw → the same blind repairs as someone leaving (GC-017); only the rematch runs from this screen (Q15).
 - Join request still waiting when names are drawn → it closes, can't be approved, and no longer shows here (GC-012).
 - Same person invited twice.
 - A removed person uses the invite link again → it arrives in Wants to join for the organiser to approve or decline, even when approval is off (decided 2026-11-03 by Tobechukwu Olih).
 - Reopened joining ends with fewer than 3 → the re-draw can't run; the organiser sees "Names couldn't be drawn" (GCO-011).
+- While joining is reopened, the organiser can edit the join-by date from Edit exchange; every other locked field stays locked (Q9).
 
 #### RAIDS — Risks, Assumptions, Issues, Dependencies
 
@@ -1630,7 +1638,7 @@ Organiser is a participant with all participant abilities, unless they chose "No
 
 **Updated in v1.1:** adds the full re-draw and the blind assignment after the event.
 
-**As Organiser, I want to** draw names once, knowing who isn't ready, **so that** everyone gets a person and the draw is fair.
+**Updated 2026-12-01 (slice 14, decided by Tobechukwu Olih, owner answers Q1–Q15):** Fix the pairs…, Draw all names again… and Give them someone… are reached from the exchange page's repair block (and the matching Exchanges list row, Q10), not from Participants; Participants keeps only the inline rematch for a removal it can satisfy on its own (Q15). For a "When I choose" exchange, the re-draw after a reopen is manual — the organiser runs it, it never fires on its own (Q8). Give them someone… can refuse with no change made when every remaining person is excluded from the open giver, offering a one-off option to override the exclusions for that assignment (Q12).
 
 #### Context
 

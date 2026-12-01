@@ -7,7 +7,9 @@ import { isUuid } from "@/lib/validation/wishlist";
 import { fieldFromHint, isDrawMode, isHm, parseExchangeInput, type ErrorCode, type ExchangeErrors, type FieldKey } from "@/lib/validation/exchange";
 import { isBudgetPreset } from "@/lib/money/budget";
 import { isValidTimeZone } from "@/lib/dates/timezone";
-import { parseYmd } from "@/lib/dates/format";
+import { nextYmd, parseYmd, wallClockIn } from "@/lib/dates/format";
+import { instantFromWallClock } from "@/lib/dates/zoned";
+import { repairHint } from "./repair";
 
 // Server Action for Start exchange (GCO-001..003). It validates its input, never takes a user id
 // (create_exchange reads the caller from the session), and returns a result instead of throwing.
@@ -153,4 +155,133 @@ export async function resetInviteLink(exchangeId: string): Promise<ResetInviteRe
   if (error || !data) return { ok: false, reason: error?.code === INVALID_PARAMETER ? "ended" : "failed" };
   revalidatePath(`/exchanges/${exchangeId}`);
   return { ok: true, inviteUrl: await buildInviteUrl(data) };
+}
+
+// Leaving and the blind repairs (GC-017, GCO-007, GCO-011; slice 14). WHY ids only and results of kinds and counts: the database
+// reads the caller from the session and decides every rule under the exchange lock, and no function returns a giver or a
+// receiver, so nothing here can hand the organiser a pair. A refusal comes back as a closed reason, never a database message.
+const SIGNED_OUT = "42501";
+const NOT_FOUND = "P0002";
+
+export type LeaveResult = { ok: true; drawn: boolean } | { ok: false; reason: "signed-out" | "ended" | "failed" };
+
+export async function leaveExchange(exchangeId: unknown): Promise<LeaveResult> {
+  if (typeof exchangeId !== "string" || !isUuid(exchangeId)) return { ok: false, reason: "failed" };
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { ok: false, reason: "signed-out" };
+  const { data, error } = await supabase.rpc("leave_exchange", { p_exchange: exchangeId });
+  if (error) {
+    if (error.code === SIGNED_OUT) return { ok: false, reason: "signed-out" };
+    // WHY P0002 reads "ended": not a member any more (a second tap, or removed first) leaves nothing to leave.
+    if (error.code === NOT_FOUND || (error.code === INVALID_PARAMETER && repairHint(error.hint) !== "other")) return { ok: false, reason: "ended" };
+    return { ok: false, reason: "failed" };
+  }
+  const row = data?.[0];
+  if (!row || typeof row.drawn !== "boolean") return { ok: false, reason: "failed" };
+  // WHY the layout: Exchanges, Activity, the tab badge and the exchange page all change when someone leaves.
+  revalidatePath("/", "layout");
+  return { ok: true, drawn: row.drawn };
+}
+
+export type RepairResult =
+  | { ok: true; count: number; told?: number }
+  | { ok: false; reason: "signed-out" | "nothing" | "none_eligible" | "ended" | "failed" };
+
+function repairFailure(error: { code?: string; hint?: string | null }): RepairResult {
+  if (error.code === SIGNED_OUT) return { ok: false, reason: "signed-out" };
+  // WHY P0002 reads "ended": the database gives a non-organiser and a missing exchange the same answer.
+  if (error.code === NOT_FOUND) return { ok: false, reason: "ended" };
+  if (error.code === INVALID_PARAMETER) {
+    const hint = repairHint(error.hint);
+    if (hint === "nothing" || hint === "none_eligible" || hint === "ended") return { ok: false, reason: hint };
+  }
+  return { ok: false, reason: "failed" };
+}
+
+async function organiserSession() {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  return auth.user ? supabase : null;
+}
+
+// GC-017 Fix the pairs: the blind re-match. Returns how many people got someone new, never who.
+export async function fixPairs(exchangeId: unknown): Promise<RepairResult> {
+  if (typeof exchangeId !== "string" || !isUuid(exchangeId)) return { ok: false, reason: "failed" };
+  const supabase = await organiserSession();
+  if (!supabase) return { ok: false, reason: "signed-out" };
+  const { data, error } = await supabase.rpc("fix_pairs", { p_exchange: exchangeId });
+  if (error) return repairFailure(error);
+  const row = data?.[0];
+  if (!row) return { ok: false, reason: "failed" };
+  revalidatePath("/", "layout");
+  return { ok: true, count: row.people_changed };
+}
+
+// GC-017, GCO-011 Draw all names again: a full re-draw. Returns how many people it covered and how many were emailed.
+export async function redrawNames(exchangeId: unknown): Promise<RepairResult> {
+  if (typeof exchangeId !== "string" || !isUuid(exchangeId)) return { ok: false, reason: "failed" };
+  const supabase = await organiserSession();
+  if (!supabase) return { ok: false, reason: "signed-out" };
+  const { data, error } = await supabase.rpc("redraw_names", { p_exchange: exchangeId });
+  if (error) return repairFailure(error);
+  const row = data?.[0];
+  if (!row) return { ok: false, reason: "failed" };
+  revalidatePath("/", "layout");
+  return { ok: true, count: row.people_count, told: row.told };
+}
+
+// GC-017 Give them someone (after the gift day). `ignoreExclusions` is the one-off override after a "nobody eligible" refusal
+// (owner Q12): it is only ever true when the organiser pressed the override control.
+export async function giveThemSomeone(exchangeId: unknown, ignoreExclusions: unknown = false): Promise<RepairResult> {
+  if (typeof exchangeId !== "string" || !isUuid(exchangeId)) return { ok: false, reason: "failed" };
+  const supabase = await organiserSession();
+  if (!supabase) return { ok: false, reason: "signed-out" };
+  const { data, error } = await supabase.rpc("give_them_someone", {
+    p_exchange: exchangeId,
+    p_ignore_exclusions: ignoreExclusions === true,
+  });
+  if (error) return repairFailure(error);
+  const row = data?.[0];
+  if (!row) return { ok: false, reason: "failed" };
+  revalidatePath("/", "layout");
+  return { ok: true, count: row.people_changed };
+}
+
+export type ReopenResult =
+  | { ok: true; told: number; until: string }
+  | { ok: false; reason: "signed-out" | "past" | "after_gift_day" | "nothing" | "invalid" | "failed" };
+
+// GCO-007 Reopen joining. WHY the moment is built here: the organiser picks a date in their own zone, and the instant keeps the
+// exchange's own time of day (the draw time, or the end of the day for "When I choose"), the same way Start exchange sets it.
+// The rules (in the future, before the gift day, only with 2 left) are the database's.
+export async function reopenJoining(exchangeId: unknown, joinByDate: unknown, timeZone: unknown): Promise<ReopenResult> {
+  if (typeof exchangeId !== "string" || !isUuid(exchangeId)) return { ok: false, reason: "failed" };
+  if (typeof joinByDate !== "string" || !parseYmd(joinByDate)) return { ok: false, reason: "invalid" };
+  if (typeof timeZone !== "string" || !isValidTimeZone(timeZone)) return { ok: false, reason: "failed" };
+  const supabase = await organiserSession();
+  if (!supabase) return { ok: false, reason: "signed-out" };
+
+  const { data: view, error: viewError } = await supabase.from("exchanges_visible").select("draw_mode, draw_at").eq("id", exchangeId).maybeSingle();
+  if (viewError || !view) return { ok: false, reason: "failed" };
+  const at =
+    view.draw_mode === "at_join_by" && view.draw_at
+      ? instantFromWallClock(joinByDate, wallClockIn(new Date(view.draw_at), timeZone).hm, timeZone)
+      : instantFromWallClock(nextYmd(joinByDate) ?? "", "00:00", timeZone);
+  if (!at) return { ok: false, reason: "invalid" };
+
+  const { data, error } = await supabase.rpc("reopen_joining", { p_exchange: exchangeId, p_join_by: at.toISOString() });
+  if (error) {
+    if (error.code === SIGNED_OUT) return { ok: false, reason: "signed-out" };
+    if (error.code === NOT_FOUND) return { ok: false, reason: "nothing" };
+    if (error.code === INVALID_PARAMETER) {
+      const hint = repairHint(error.hint);
+      if (hint === "past" || hint === "after_gift_day" || hint === "nothing") return { ok: false, reason: hint };
+    }
+    return { ok: false, reason: "failed" };
+  }
+  const row = data?.[0];
+  if (!row) return { ok: false, reason: "failed" };
+  revalidatePath("/", "layout");
+  return { ok: true, told: row.told, until: at.toISOString() };
 }

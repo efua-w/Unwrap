@@ -16,7 +16,7 @@ const JOIN_BY = "2026-11-27T17:00:00Z";
 const TOKEN = "0123456789abcdef0123456789abcdef";
 
 const noOther = (t: EmailTemplate) => ["E09", "E12", "E15", "E21", "E23", "E24"].includes(t);
-const hasDetails = (t: EmailTemplate) => t === "E06" || t === "E19" || t === "E21" || t === "E24";
+const hasDetails = (t: EmailTemplate) => t === "E06" || t === "E19" || t === "E21" || t === "E22" || t === "E24";
 
 function input(template: EmailTemplate, over: Partial<RenderInput> = {}): RenderInput {
   return {
@@ -437,9 +437,9 @@ describe("E15, E23 and E24 (slice 12; boards Email-E15, -E23, -E24)", () => {
   });
 
   it("the codes match the database check on email_outbox.template", () => {
-    // WHY the later migration (slice 13): update_exchange drops and recreates the constraint to add E11.
+    // WHY the later migration (slice 14): leave_and_repairs drops and recreates the constraint to add E16 and E22.
     // The last file that defines the constraint is the source of truth.
-    const sql = readFileSync("supabase/migrations/20261129145538_update_exchange.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/20261130204551_leave_and_repairs.sql", "utf8");
     const check = /check \(template in \(([^)]*)\)\)/.exec(sql)?.[1] ?? "";
     const codes = [...check.matchAll(/'(E\d+)'/g)].map((m) => m[1]).sort();
     expect(codes).toEqual([...EMAIL_TEMPLATES].sort());
@@ -592,5 +592,67 @@ describe("a sender run (AC-13)", () => {
       parseDueRow(dbRow("r2", { template: "E06", invite_token: TOKEN, budget_preset: "5k_10k", join_by_at: JOIN_BY, gift_day: "2026-12-24", note: "Hi" })).row,
     ).toMatchObject({ budgetPreset: "5k_10k", joinByAt: JOIN_BY, giftDay: "2026-12-24", note: "Hi" });
     expect(parseDueRow(null).row).toBeNull();
+  });
+});
+
+describe("E16, E22 and the E19 changed line (GC-017, GCO-012, slice 14; boards Email-E16, Email-E22, Email-E19)", () => {
+  it("E16 is the board's email to the organiser and names only the person who left", () => {
+    const { subject, preview, html } = renderEmail(input("E16", { toName: "Ada Obi", otherName: "Emeka Eze", repairKind: "rematch" }), BASE);
+    expect(subject).toBe("Emeka left Family Christmas 2026");
+    expect(preview).toBe("Someone needs a new person to buy for.");
+    expect(html).toContain("Someone needs a new person");
+    expect(html).toContain("Hi Ada,");
+    expect(html).toContain("Emeka has left Family Christmas 2026, so one person no longer has someone to buy for.");
+    expect(html).toContain("Confirm a new match and we&#39;ll pair them with the person who lost their giver. You won&#39;t see who gets whom.");
+    expect(html).toContain("You&#39;re getting this because you&#39;re organising Family Christmas 2026.");
+    expect(html).toContain(`href="${exchangeLink(BASE, EX)}"`);
+    expect(html).not.toContain(`${BASE}/profile/notifications`);
+  });
+
+  it.each([
+    ["rematch", "Fix the pairs"],
+    ["redraw", "Draw all names again"],
+    ["assign", "Give them someone"],
+    ["only_two", "Choose what to do"],
+    [null, "Choose what to do"],
+  ] as const)("E16 button for %s reads %s", (kind, label) => {
+    expect(renderEmail(input("E16", { repairKind: kind }), BASE).html).toContain(`>${label}<`);
+  });
+
+  it("E16 falls back to 'Someone' when the leaver's name is missing", () => {
+    expect(renderEmail(input("E16", { otherName: null }), BASE).subject).toBe("Someone left Family Christmas 2026");
+  });
+
+  it("E22 is the board's email to the one giver, naming nobody", () => {
+    const { subject, preview, html, text } = renderEmail(input("E22", { otherName: null }), BASE);
+    expect(subject).toBe("Your person for Family Christmas 2026 has changed");
+    expect(preview).toBe("Open Unwrap to see who you're buying for now.");
+    expect(html).toContain("You have a new person");
+    expect(html).toContain("The group in Family Christmas 2026 changed, so you&#39;ve been given someone new to buy for.");
+    expect(html).toContain("Open Unwrap to see who it is. Only you will see it.");
+    expect(html).toContain("Budget per gift");
+    expect(html).toContain("Thu 24 Dec");
+    expect(html).toContain("Reveal who you got");
+    expect(html).toContain(`href="${revealLink(BASE, EX)}"`);
+    expect(html).toContain("You&#39;re getting this because you&#39;re taking part in Family Christmas 2026.");
+    expect(html).not.toContain(`${BASE}/profile/notifications`);
+    expect(text).toContain("Reveal who you got: " + revealLink(BASE, EX));
+  });
+
+  it("E19 adds 'Your person has changed.' only for the reader whose person changed", () => {
+    expect(renderEmail(input("E19", { personChanged: true }), BASE).html).toContain("Your person has changed.");
+    expect(renderEmail(input("E19", { personChanged: false }), BASE).html).not.toContain("Your person has changed.");
+    expect(renderEmail(input("E19", { personChanged: null }), BASE).html).not.toContain("Your person has changed.");
+  });
+
+  it("the sender reads the changed flag and the repair kind, and anything else is null", () => {
+    const row = {
+      id: "a", template: "E19", to_email: "tolu@example.com", to_name: "Tolu", to_timezone: "Africa/Lagos", exchange_id: EX,
+      exchange_name: "Family Christmas 2026",
+    };
+    expect(parseDueRow({ ...row, person_changed: true }).row?.personChanged).toBe(true);
+    expect(parseDueRow({ ...row, person_changed: "yes" }).row?.personChanged).toBeNull();
+    expect(parseDueRow({ ...row, template: "E16", repair_kind: "redraw" }).row?.repairKind).toBe("redraw");
+    expect(parseDueRow({ ...row, template: "E16" }).row?.repairKind).toBeNull();
   });
 });

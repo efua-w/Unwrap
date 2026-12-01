@@ -11,6 +11,7 @@ import { Icon } from "@/components/ui/Icon";
 import { ListRow } from "@/components/ui/ListRow";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SkeletonRegion } from "@/components/ui/SkeletonRegion";
+import { CHANGED_COPY } from "@/features/exchanges/repair-copy";
 import { DetailRows } from "@/features/joining/components/DetailRows";
 import { InviteFrame } from "@/features/joining/components/InviteFrame";
 import { formatNaira } from "@/lib/money/naira";
@@ -32,6 +33,8 @@ type Props = {
   giftDay: string;
   zoneLine: string;
   closeHref: string;
+  /** From the database: the giver's person changed and they have not revealed the new one (GC-014, GC-017). Never who. */
+  personChanged?: boolean;
 };
 
 // GC-014 Reveal (S15; boards Exchange-Reveal-before, -opening, -revealed, -empty, -error, -offline). WHY a client component
@@ -41,7 +44,7 @@ type Props = {
 // localStorage keyed by the assignment id: it is a courtesy against shoulder-surfing, not access control (the database
 // still answers the giver). Slice 11 (GC-015): "View their wishlist" opens the recipient's list, and each Most wanted row opens that
 // item's sheet there.
-export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBefore, spend, giftDay, zoneLine, closeHref }: Props) {
+export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBefore, spend, giftDay, zoneLine, closeHref, personChanged = false }: Props) {
   const copy = DRAW_COPY;
   const router = useRouter();
   const { online, reportNetworkError } = useNetworkStatus();
@@ -225,9 +228,12 @@ export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBef
               {copy.untying}
             </span>
           ) : (
-            <span className="break-words text-body-sm-semibold text-text-brand-inverse">{exchangeName}</span>
+            // WHY (board Exchange-Reveal-changed-m): a changed person is named only as "changed", and the line never says who they had.
+            <span className="break-words text-body-sm-semibold text-text-brand-inverse">
+              {personChanged ? CHANGED_COPY.revealBanner(exchangeName) : exchangeName}
+            </span>
           )}
-          <span className="font-heading text-heading-3 text-text-inverse">{copy.waiting}</span>
+          <span className="font-heading text-heading-3 text-text-inverse">{personChanged ? CHANGED_COPY.revealWaiting : copy.waiting}</span>
         </div>
       </div>
       <div className="flex flex-col gap-8">

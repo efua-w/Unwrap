@@ -42,6 +42,7 @@ export async function RevealContent({ id }: { id: string }) {
       exchangeName={exchange.name}
       assignmentId={assignment.assignmentId}
       revealedBefore={assignment.revealed}
+      personChanged={assignment.personChanged}
       spend={budgetLabel(exchange.budget)}
       giftDay={formatYmdDay(exchange.giftDay) ?? ""}
       zoneLine={DRAW_COPY.zoneLine(zoneShortName(new Date(), timeZone))}
