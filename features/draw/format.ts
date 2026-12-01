@@ -55,8 +55,14 @@ export function parseRecipient(raw: unknown): Recipient | null {
   return { displayName: display_name, avatarPath: avatar_path, listState: list_state as ListState, mostWanted };
 }
 
+const ASSIGNMENT_KEYS = ["assignment_id", "revealed"] as const;
+// WHY both shapes (GC-017, slice 14): the slice 14 migration adds person_changed and waiting. Accepting both exact key
+// sets lets this code deploy before the migration and keep working after it; any other key is still refused.
+const ASSIGNMENT_KEYS_SLICE14 = ["assignment_id", "revealed", "person_changed", "waiting"] as const;
+
 export function parseAssignment(raw: unknown): MyAssignment | null {
-  if (!isRecord(raw) || !hasExactKeys(raw, ["assignment_id", "revealed"])) return null;
+  if (!isRecord(raw)) return null;
+  if (!hasExactKeys(raw, ASSIGNMENT_KEYS) && !hasExactKeys(raw, ASSIGNMENT_KEYS_SLICE14)) return null;
   const { assignment_id, revealed } = raw;
   if (typeof assignment_id !== "string" || !UUID.test(assignment_id) || typeof revealed !== "boolean") return null;
   return { assignmentId: assignment_id, revealed };
