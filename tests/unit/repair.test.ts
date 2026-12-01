@@ -41,6 +41,12 @@ describe("parseRepairStatus (GC-017, GCO-011)", () => {
     expect(parseRepairStatus(rawStatus)).toEqual(status());
   });
 
+  it("reads rematch/redraw/assign rows even though the database leaves remaining_names as SQL NULL for them (regression: this silently hid every repair block except only_two/reopened)", () => {
+    for (const kind of ["rematch", "redraw", "assign"] as const) {
+      expect(parseRepairStatus({ ...rawStatus, kind, remaining_names: null })).toEqual(status({ kind, remainingNames: [] }));
+    }
+  });
+
   it("refuses any key the screen does not know, so no id or pair can ride along (AC-9)", () => {
     expect(parseRepairStatus({ ...rawStatus, receiver_member_id: "x" })).toBeNull();
     expect(parseRepairStatus({ ...rawStatus, email: "a@b.c" })).toBeNull();
