@@ -10,6 +10,7 @@ import { Field } from "@/components/ui/Field";
 import { RadioGroup, type RadioOption } from "@/components/ui/RadioGroup";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { TimeField12 } from "@/components/ui/TimeField12";
+import { localTodayYmd } from "@/lib/dates/calendar";
 import { zoneShortName } from "@/lib/dates/format";
 import { BUDGET_PRESETS, budgetLabel, type BudgetPreset } from "@/lib/money/budget";
 import { EXCHANGE_NAME_MAX, EXCHANGE_NOTE_MAX, type ExchangeErrors, type FieldKey } from "@/lib/validation/exchange";
@@ -133,11 +134,13 @@ type DatesProps = {
   disabled?: boolean;
   /** When true, show join-by, draw mode and draw time as read-only text (after-draw locked state). */
   lockedDates?: boolean;
+  /** With `lockedDates`: the join-by stays editable while joining is reopened after the draw (GCO-010, owner Q9). Draw mode and time stay read-only. */
+  joinByEditable?: boolean;
 };
 
 // S27 Org-Budget-* dates fields: budget, join-by, draw mode, draw time, gift day. Used in steps 2 and
 // the edit page. After the draw, `lockedDates=true` renders join-by/draw-mode/draw-time read-only.
-export function DatesFields({ form, set, errors, timeZone, minDay, showSummary, disabled, lockedDates }: DatesProps) {
+export function DatesFields({ form, set, errors, timeZone, minDay, showSummary, disabled, lockedDates, joinByEditable = false }: DatesProps) {
   const copy = EXCHANGE_COPY.flow.dates;
   const summary = showSummary ? runSummary(form) : null;
   const err = (field: FieldKey) => (errors[field] ? errorLine(field, errors[field]) : undefined);
@@ -155,7 +158,7 @@ export function DatesFields({ form, set, errors, timeZone, minDay, showSummary, 
       />
       <div className="flex flex-col gap-20">
         <div className="grid grid-cols-1 gap-20 md:grid-cols-2 md:items-start md:gap-16">
-          {lockedDates ? (
+          {lockedDates && !joinByEditable ? (
             // After the draw: join-by is shown disabled (Q10, design Org-Edit-afterdraw).
             <DateField
               label={copy.joinBy}
@@ -168,7 +171,7 @@ export function DatesFields({ form, set, errors, timeZone, minDay, showSummary, 
             <DateField
               label={copy.joinBy}
               name="joinByDate"
-              min={minDay}
+              min={minDay ?? (joinByEditable ? localTodayYmd() : undefined)}
               error={err("joinBy")}
               value={form.joinByDate}
               onChange={(ymd) => set("joinByDate", ymd, DATE_FIELDS)}

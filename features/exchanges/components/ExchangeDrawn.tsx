@@ -15,17 +15,37 @@ import type { ExclusionsEntry } from "@/features/exclusions/types";
 import { DetailRows } from "@/features/joining/components/DetailRows";
 import { RevealedCard } from "@/features/gifting/components/RevealedCard";
 import { firstName } from "@/features/joining/copy";
-import { formatDayTime, formatYmdDay, zoneShortName } from "@/lib/dates/format";
+import { formatDay, formatDayTime, formatYmdDay, zoneShortName } from "@/lib/dates/format";
 import { budgetLabel } from "@/lib/money/budget";
 import { EXCHANGE_COPY } from "../copy";
 import { peopleIn } from "../people";
-import type { MemberExchange, OrganiserExchange, OwnListSummary } from "../types";
+import type { MemberExchange, OrganiserExchange, OrganiserRepairStatus, OwnListSummary } from "../types";
+import { CHANGED_COPY, REOPEN_COPY } from "../repair-copy";
+import { lastJoinDay } from "../timeline";
 import { ExchangeDetailHeader } from "./ExchangeDetailHeader";
+import { LeaveSheet } from "./LeaveSheet";
 import { OrganiserTools } from "./OrganiserTools";
 import { PeopleSection } from "./PeopleSection";
+import { RepairBlock } from "./RepairBlock";
 
-type Props = { assignment: MyAssignment | null; timeZone: string } & (
-  | { role: "organiser"; exchange: OrganiserExchange; summary: DrawSummary | null; exclusions: ExclusionsEntry | null }
+type Props = {
+  assignment: MyAssignment | null;
+  /** The giver lost their person and waits for the organiser's repair (GC-017, owner Q1). Never who. */
+  waiting?: boolean;
+  timeZone: string;
+} & (
+  | {
+      role: "organiser";
+      exchange: OrganiserExchange;
+      summary: DrawSummary | null;
+      exclusions: ExclusionsEntry | null;
+      /** What needs repairing, from get_repair_status. A kind, a count and the leavers' names: never a pair (GC-017, GCO-011). */
+      repair: OrganiserRepairStatus | null;
+      viewerName: string;
+      /** Built on the server; only while joining is reopened (GCO-007). */
+      inviteUrl: string | null;
+      waitingNames: readonly string[];
+    }
   | { role: "member"; exchange: MemberExchange }
 );
 
@@ -39,6 +59,7 @@ type Props = { assignment: MyAssignment | null; timeZone: string } & (
 // WHY the person's name is read by RecipientNameProvider and not here: it must never be in the server-rendered page.
 export function ExchangeDrawn(props: Props) {
   const { assignment, timeZone } = props;
+  const waiting = props.waiting === true && assignment === null;
   const copy = EXCHANGE_COPY.detail;
   const e = props.exchange;
   const organiser = props.role === "organiser";
@@ -57,6 +78,8 @@ export function ExchangeDrawn(props: Props) {
     { label: copy.joinByLabel, value: formatDayTime(new Date(e.joinByAt), timeZone) },
     // WHY organiser only: the draw moment is read from the organiser's own summary, and no function gives it to a member.
     ...(summary ? [{ label: copy.namesDrawnLabel, value: formatDayTime(new Date(summary.drawnAt), timeZone) }] : []),
+    // WHY only for an automatic draw (GCO-007, owner Q8): "When I choose" exchanges are drawn again by hand, so no moment is promised.
+    ...(e.reopenedUntil && e.drawMode === "at_join_by" ? [{ label: REOPEN_COPY.datesRow, value: formatDayTime(new Date(e.reopenedUntil), timeZone) }] : []),
     { label: copy.giftsLabel, value: gift },
   ];
 
@@ -72,8 +95,9 @@ export function ExchangeDrawn(props: Props) {
         label={DRAW_COPY.needsYou}
         placement={placement}
         icon={Gift}
-        title={DRAW_COPY.cardTitle(e.name)}
-        sub={DRAW_COPY.cardSub}
+        // WHY (GC-014, board Exchange-Detail-changed-m): a changed person gets its own card, which names nobody.
+        title={assignment.personChanged ? CHANGED_COPY.cardTitle : DRAW_COPY.cardTitle(e.name)}
+        sub={assignment.personChanged ? CHANGED_COPY.cardSub : DRAW_COPY.cardSub}
         action={
           <Button variant="brand" icon={Envelope} href={`/exchanges/${e.id}/reveal`} fullWidth className="md:w-auto">
             {DRAW_COPY.reveal}
@@ -86,6 +110,19 @@ export function ExchangeDrawn(props: Props) {
     <div className="flex flex-col gap-32">
       {/* WHY the banner sits outside the reading column: boards S14 make it the width of the content area (1040 at 1440), while the page below it reads in a 640 column. */}
       {card("banner")}
+      {/* GC-017, GCO-011: the organiser's repair block, if someone left. WHY the same card as on Exchanges (owner Q10). */}
+      {organiser && props.repair ? (
+        <div className="md:max-w-reading-max">
+          <RepairBlock
+            exchangeId={e.id}
+            exchangeName={e.name}
+            status={props.repair}
+            viewerName={props.viewerName}
+            takingPart={takingPart}
+            timeZone={timeZone}
+          />
+        </div>
+      ) : null}
       {/* WHY: once revealed the card's condition is gone, so an old Dismiss must not hide a later one. */}
       {assignment && key && assignment.revealed ? <CardReset cardKey={key} /> : null}
       <div className="flex flex-col gap-32 md:max-w-reading-max">
@@ -93,6 +130,15 @@ export function ExchangeDrawn(props: Props) {
           <p className="text-body-base-regular text-text-default">{DRAW_COPY.headerDrawn(gift)}</p>
           <p className="text-body-sm-regular text-text-muted">{second}</p>
         </ExchangeDetailHeader>
+
+        {/* GCO-007, GC-013: joining is open again. WHY the date is in the viewer's zone. */}
+        {e.reopenedUntil ? (
+          <p className="text-body-base-regular text-text-secondary">
+            {organiser
+              ? REOPEN_COPY.banner(formatDay(new Date(e.reopenedUntil), timeZone))
+              : REOPEN_COPY.memberLine(formatDay(new Date(e.reopenedUntil), timeZone))}
+          </p>
+        ) : null}
 
         {summary ? (
           <section aria-labelledby="drawn-heading" className="flex flex-col gap-8">
@@ -117,7 +163,15 @@ export function ExchangeDrawn(props: Props) {
                 meta={<Icon icon={CaretRight} className="text-text-muted" />}
               />
               {assignment ? (
-                <RecipientRow exchangeId={e.id} assignmentId={assignment.assignmentId} revealedBefore={assignment.revealed} />
+                <RecipientRow
+                  exchangeId={e.id}
+                  assignmentId={assignment.assignmentId}
+                  revealedBefore={assignment.revealed}
+                  personChanged={assignment.personChanged}
+                />
+              ) : waiting ? (
+                // WHY not a link and no name (GC-017, owner Q1): there is nothing to reveal until the organiser repairs the pairs.
+                <ListRow title={DRAW_COPY.buyingTitle} sub={CHANGED_COPY.waitingRowSub} divider />
               ) : null}
             </ul>
           ) : (
@@ -148,14 +202,19 @@ export function ExchangeDrawn(props: Props) {
           <OrganiserTools
             exchangeId={e.id}
             exchangeName={e.name}
-            lastJoinDay=""
-            inviteUrl={null}
+            lastJoinDay={props.inviteUrl ? lastJoinDay(props.exchange, timeZone) : ""}
+            inviteUrl={props.inviteUrl}
             approvalRequired={props.exchange.approvalRequired}
-            waitingNames={[]}
+            waitingNames={props.waitingNames}
             exclusions={props.exclusions}
             draw={null}
             editHref={`/exchanges/${e.id}/edit`}
           />
+        ) : null}
+
+        {/* GC-017: a participant may leave until the exchange is complete. WHY never the organiser (the database refuses too). */}
+        {props.role === "member" ? (
+          <LeaveSheet exchangeId={e.id} exchangeName={e.name} organiserFirst={firstName(props.exchange.organiserName)} drawn />
         ) : null}
 
         {card("tray")}

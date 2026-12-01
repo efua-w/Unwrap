@@ -10,10 +10,12 @@ import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SkeletonRegion } from "@/components/ui/SkeletonRegion";
 import { ExchangeBlock } from "@/features/exchanges/components/ExchangeBlock";
+import { RepairBlock } from "@/features/exchanges/components/RepairBlock";
+import { CHANGED_COPY } from "@/features/exchanges/repair-copy";
 import { LoadError } from "@/features/exchanges/components/LoadError";
 import { EXCHANGE_COPY } from "@/features/exchanges/copy";
-import { getExchangeStates, listMyExchanges } from "@/features/exchanges/queries";
-import type { ExchangeListItem } from "@/features/exchanges/types";
+import { getExchangeStates, getRepairStatus, listMyExchanges } from "@/features/exchanges/queries";
+import type { ExchangeListItem, OrganiserRepairStatus } from "@/features/exchanges/types";
 import type { MyPendingRequest } from "@/features/participants/types";
 import { peopleIn, joinedToday } from "@/features/exchanges/people";
 import { lastJoinDay } from "@/features/exchanges/timeline";
@@ -50,7 +52,7 @@ export default async function ExchangesPage({ searchParams }: { searchParams: Se
           <PageHeading profile={{ name: profile.displayName }}>{EXCHANGE_COPY.list.title}</PageHeading>
         </div>
         <Suspense fallback={<ExchangesLoading />}>
-          <ExchangesContent viewerId={profile.id} past={past} />
+          <ExchangesContent viewerId={profile.id} viewerName={profile.displayName} past={past} />
         </Suspense>
       </div>
     </AppShell>
@@ -115,7 +117,7 @@ function rowSub(item: ExchangeListItem, timeZone: string, state: string | undefi
   return (item.takingPart ? copy.rowCreated(n, when) : copy.rowJustOrganisingPeople(n, when)).trim();
 }
 
-async function ExchangesContent({ viewerId, past }: { viewerId: string; past: boolean }) {
+async function ExchangesContent({ viewerId, viewerName, past }: { viewerId: string; viewerName: string; past: boolean }) {
   const copy = EXCHANGE_COPY.list;
   let items: ExchangeListItem[];
   let myRequests: MyPendingRequest[];
@@ -170,6 +172,19 @@ async function ExchangesContent({ viewerId, past }: { viewerId: string; past: bo
   const assignments = await Promise.all(drawnTaking.map((item) => getMyAssignment(item.id).catch(() => null)));
   const unrevealed = drawnTaking.find((_, i) => assignments[i] && !assignments[i].revealed);
 
+  // GC-017, GCO-007, GCO-011 (owner Q10): the organiser's repair blocks, on the rows as on the exchange page. WHY organiser's drawn or
+  // past-the-gift-day exchanges only, and a read each: the status is the database's and the database answers anyone else with
+  // nothing. WHY its own catch: a block is an extra, so a failed read only loses the block, never the list. "reopened" has no
+  // block (the exchange page carries the banner). The answer is a kind, a count and names, never a pair.
+  const repairable = past
+    ? []
+    : shown.filter((item) => item.isOrganiser && !item.isPast && (states.get(item.id) === "drawn" || states.get(item.id) === "event_passed"));
+  const repairs = await Promise.all(repairable.map((item) => getRepairStatus(item.id).catch(() => null)));
+  const repairItems = repairable.flatMap((item, i) => {
+    const status = repairs[i];
+    return status && status.kind !== "reopened" ? [{ item, status }] : [];
+  });
+
   // Dates in the viewer's own zone (product rules).
   const timeZone = await readViewerTimeZone();
   // GCO-006 / Q17: an exchange with people waiting leads with its request block, and that wins over "Only you
@@ -185,7 +200,12 @@ async function ExchangesContent({ viewerId, past }: { viewerId: string; past: bo
     : shown.find(
         (item) => item.isOrganiser && item.peopleCount === 1 && !requestItems.includes(item) && new Date(item.joinByAt) > now,
       );
-  const blocks = [
+  const blocks: Array<
+    | { kind: "repair"; item: ExchangeListItem; status: OrganiserRepairStatus }
+    | { kind: "requests" | "alone"; item: ExchangeListItem; status?: undefined }
+  > = [
+    // WHY repairs first: someone is waiting for a person (GC-017), which is more urgent than a request or an invite.
+    ...repairItems.map(({ item, status }) => ({ kind: "repair" as const, item, status })),
     ...requestItems.map((item) => ({ kind: "requests" as const, item })),
     ...(aloneItem ? [{ kind: "alone" as const, item: aloneItem }] : []),
   ].slice(0, 2);
@@ -201,8 +221,9 @@ async function ExchangesContent({ viewerId, past }: { viewerId: string; past: bo
         label={DRAW_COPY.needsYou}
         placement={placement}
         icon={Gift}
-        title={DRAW_COPY.rowCardTitle(unrevealed.name)}
-        sub={DRAW_COPY.rowCardSub}
+        // WHY (GC-014): a changed person gets the changed card, which names nobody.
+        title={unrevealedAssignment.personChanged ? CHANGED_COPY.cardTitle : DRAW_COPY.rowCardTitle(unrevealed.name)}
+        sub={unrevealedAssignment.personChanged ? CHANGED_COPY.cardSub : DRAW_COPY.rowCardSub}
         action={
           <Button variant="brand" icon={Envelope} href={`/exchanges/${unrevealed.id}/reveal`} fullWidth className="md:w-auto">
             {DRAW_COPY.reveal}
@@ -217,8 +238,19 @@ async function ExchangesContent({ viewerId, past }: { viewerId: string; past: bo
       {assignments.map((a) => (a && a.revealed ? <CardReset key={a.assignmentId} cardKey={cardKey("reveal", a.assignmentId)} /> : null))}
       <div className={COLUMN}>
         <Tabs past={past} />
-        {blocks.map(({ kind, item }) =>
-          kind === "alone" ? (
+        {blocks.map(({ kind, item, status }) =>
+          kind === "repair" && status ? (
+            <RepairBlock
+              key={`repair-${item.id}`}
+              exchangeId={item.id}
+              exchangeName={item.name}
+              status={status}
+              viewerName={viewerName}
+              takingPart={item.takingPart}
+              timeZone={timeZone}
+              exchange={{ name: item.name, tint: item.tint }}
+            />
+          ) : kind === "alone" ? (
             <ExchangeBlock key={`alone-${item.id}`} item={item} timeZone={timeZone} />
           ) : (
             <JoinRequestBlock

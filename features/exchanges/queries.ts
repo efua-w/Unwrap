@@ -3,7 +3,9 @@ import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/validation/wishlist";
 import { parseMyExchangeList } from "@/features/exchange-list/parse";
-import type { ExchangeForEdit, ExchangeListItem, MemberExchange, OrganiserExchange, OwnListSummary, PersonLine } from "./types";
+import { activeReopen, effectiveJoinBy } from "./join-by";
+import { parseRepairStatus } from "./repair";
+import type { ExchangeForEdit, ExchangeListItem, MemberExchange, OrganiserExchange, OrganiserRepairStatus, OwnListSummary, PersonLine } from "./types";
 
 // Reads for Exchanges and the exchange page (GC-008, GC-013, GCO-004). Every query runs under the
 // signed-in person's Row Level Security, which already limits rows to exchanges they are in.
@@ -25,7 +27,10 @@ export function fromView(row: VisibleRow) {
     throw new Error("exchanges_visible returned an incomplete row.");
   }
   return {
-    id, organiserId: organiser_id, name, note: row.note, budget: budget_preset, joinByAt: join_by_at, drawMode: draw_mode,
+    // WHY the later of the two (item 127, GCO-007): after a reopen, joining closes at the reopened moment, so every reader of the
+    // join-by (last join day, early-joiner promise, edit form) sees the date that is real.
+    id, organiserId: organiser_id, name, note: row.note, budget: budget_preset, joinByAt: effectiveJoinBy(join_by_at, row.reopened_join_by_at),
+    reopenedUntil: activeReopen(row.reopened_join_by_at), drawMode: draw_mode,
     drawAt: row.draw_at, giftDay: gift_day, approvalRequired: approval_required, tint, createdAt: created_at,
     isPast: row.cancelled_at !== null || row.completed_at !== null, cancelled: row.cancelled_at !== null,
   };
@@ -126,9 +131,11 @@ export async function getOrganiserExchange(id: string, viewerId: string): Promis
       createdAt: row.createdAt,
       state: state.data,
       isOpen: state.data === "open",
-      canManagePeople: state.data === "open" || state.data === "joining_closed",
+      // WHY drawn and event_passed too (GCO-007 Edge, owner Q15): Remove works after the draw, and requests are decided while reopened.
+      canManagePeople: state.data === "open" || state.data === "joining_closed" || state.data === "drawn" || state.data === "event_passed",
       people: lines,
       myList,
+      reopenedUntil: row.reopenedUntil,
     },
   };
 }
@@ -188,6 +195,7 @@ export async function getMemberExchange(id: string, viewerId: string): Promise<M
     people: lines,
     myList: await readOwnList(id),
     state: state.data,
+    reopenedUntil: row.reopenedUntil,
   };
 }
 
@@ -217,7 +225,23 @@ export async function getExchangeForEdit(id: string, viewerId: string): Promise<
     drawAt: row.drawAt ?? null,
     giftDay: row.giftDay,
     state: stateData,
+    joinByReopened: row.reopenedUntil !== null,
   };
+}
+
+// What the organiser has to repair after someone left (GC-017, GCO-007, GCO-011), or null when nothing is needed or the caller is
+// not the organiser (the database gives both the same empty answer). WHY a strict parser: the answer is a kind, a count, names and
+// dates, and never a giver or a receiver. Throws when the read or the shape fails.
+export async function getRepairStatus(exchangeId: string): Promise<OrganiserRepairStatus | null> {
+  if (!isUuid(exchangeId)) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_repair_status", { p_exchange: exchangeId });
+  if (error || !data) throw new Error("Could not read the repair status.");
+  const row = data[0];
+  if (!row) return null;
+  const parsed = parseRepairStatus(row);
+  if (!parsed) throw new Error("Could not read the repair status.");
+  return parsed;
 }
 
 // The calculated status of each exchange, for the Exchanges rows after the draw (GC-008). WHY one call each: the status

@@ -5,7 +5,7 @@ import { SUBJECTLESS_KINDS, type ActivityKind, type ActivityRow } from "./types"
 // time. A row with an extra key (a user id, a counterpart) or a missing one is refused whole, so the page
 // shows its error state instead of rendering something half-trusted (AC-19, AC-20).
 const KEYS = ["id", "kind", "exchange_id", "exchange_name", "exchange_tint", "subject_name", "created_at", "is_unread"] as const;
-const KINDS: readonly ActivityKind[] = ["member_joined", "join_requested", "names_drawn", "join_by_reminder", "event_reminder", "exchange_completed"];
+const KINDS: readonly ActivityKind[] = ["member_joined", "join_requested", "names_drawn", "join_by_reminder", "event_reminder", "exchange_completed", "names_drawn_again", "person_changed", "joining_reopened"];
 const TINTS: readonly ExchangeTint[] = ["clay", "peach", "sand", "mint"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

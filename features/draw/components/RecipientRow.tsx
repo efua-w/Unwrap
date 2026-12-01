@@ -5,6 +5,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow } from "@/components/ui/ListRow";
+import { CHANGED_COPY } from "@/features/exchanges/repair-copy";
 import { DRAW_COPY } from "../copy";
 import { useDeviceHidden } from "../use-device-hidden";
 import { useRecipient } from "./RecipientName";
@@ -14,6 +15,8 @@ type Props = {
   assignmentId: string;
   /** From the database: the giver has revealed at least once. Never the name. */
   revealedBefore: boolean;
+  /** From the database: the giver's person changed and they have not revealed the new one (GC-014, GC-017). Never who. */
+  personChanged?: boolean;
 };
 
 // GC-013 "Who you're buying for" row after the draw (boards Exchange-Detail-drawn, -revealed, -hidden). WHY a client
@@ -22,7 +25,7 @@ type Props = {
 // says "Hidden until you reveal it.". WHY the link: before the reveal it leads to Reveal (the privacy check); once revealed
 // it leads to the person's wishlist (slice 11, GC-015), which handles a hidden device itself. A hidden device's "Show" goes
 // to Reveal so the check runs again.
-export function RecipientRow({ exchangeId, assignmentId, revealedBefore }: Props) {
+export function RecipientRow({ exchangeId, assignmentId, revealedBefore, personChanged = false }: Props) {
   const device = useDeviceHidden(assignmentId);
   const { name } = useRecipient();
 
@@ -58,7 +61,8 @@ export function RecipientRow({ exchangeId, assignmentId, revealedBefore }: Props
   return (
     <ListRow
       title={DRAW_COPY.buyingTitle}
-      sub={DRAW_COPY.buyingHidden}
+      // WHY (GC-014, board Exchange-Detail-changed-m): a changed person says so, in words that name nobody.
+      sub={personChanged ? CHANGED_COPY.rowSub : DRAW_COPY.buyingHidden}
       href={href}
       meta={<Icon icon={CaretRight} className="text-text-muted" />}
       divider

@@ -16,6 +16,9 @@ export function dayLabel(at: Date, now: Date, timeZone: string): string {
   return formatDay(at, timeZone);
 }
 
+// WHY these three go to Reveal (GC-007): each is the prompt to see who you got. Everyone who gets one gives to someone here.
+const REVEAL_KINDS: readonly ActivityRow["kind"][] = ["names_drawn", "names_drawn_again", "person_changed"];
+
 // The title and second line of a row, by kind. WHY a switch with no default: a new kind fails the type check here, so it cannot
 // reach the screen with the wrong sentence.
 function wording(row: ActivityRow, time: string): { title: string; sub: string } {
@@ -33,6 +36,12 @@ function wording(row: ActivityRow, time: string): { title: string; sub: string }
       return { title: ACTIVITY_COPY.eventReminder(exchange), sub: ACTIVITY_COPY.eventReminderSub(time) };
     case "exchange_completed":
       return { title: ACTIVITY_COPY.completed(exchange), sub: time };
+    case "names_drawn_again":
+      return { title: ACTIVITY_COPY.drawnAgain(exchange), sub: ACTIVITY_COPY.drawnSub(time) };
+    case "person_changed":
+      return { title: ACTIVITY_COPY.personChanged(exchange), sub: ACTIVITY_COPY.drawnSub(time) };
+    case "joining_reopened":
+      return { title: ACTIVITY_COPY.joiningReopened(exchange), sub: time };
   }
 }
 
@@ -49,7 +58,7 @@ export function toActivityItem(row: ActivityRow, now: Date, timeZone: string): A
     sub,
     // WHY Reveal: the event is the prompt to see who you got (GC-007). Every person who gets it takes part, so they have an assignment.
     // WHY the exchange for the rest: reminders and a completion go to the exchange page (board spec, slice 12).
-    href: row.kind === "names_drawn" ? `/exchanges/${row.exchangeId}/reveal` : `/exchanges/${row.exchangeId}`,
+    href: REVEAL_KINDS.includes(row.kind) ? `/exchanges/${row.exchangeId}/reveal` : `/exchanges/${row.exchangeId}`,
     isUnread: row.isUnread,
     dayKey: wallClockIn(at, timeZone).ymd,
     dayLabel: dayLabel(at, now, timeZone),

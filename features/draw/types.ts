@@ -12,8 +12,17 @@ export type DrawSummary = {
   told: number;
 };
 
-/** The caller's own current assignment: its id and whether the reveal tap happened. No name. */
-export type MyAssignment = { assignmentId: string; revealed: boolean };
+/**
+ * The caller's own current assignment: its id, whether the reveal tap happened, and whether their person changed since they
+ * last had one (GC-014, GC-017). No name, and no field that could say who they had before.
+ */
+export type MyAssignment = { assignmentId: string; revealed: boolean; personChanged: boolean };
+
+/**
+ * What get_my_assignment says about the caller (slice 14, GC-017): a current assignment, or "waiting" for a giver whose person left
+ * and has not been repaired yet. Either way no receiver id and no name: only the caller's own assignment id.
+ */
+export type AssignmentState = { assignment: MyAssignment | null; waiting: boolean };
 
 /**
  * One Most wanted item as the giver sees it on Reveal: name and price, plus the opaque reference that opens the item

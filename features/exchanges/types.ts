@@ -62,6 +62,8 @@ export type OrganiserExchange = Schedule & {
   people: PersonLine[];
   /** Null when the organiser is just organising. */
   myList: OwnListSummary | null;
+  /** The new join-by while joining is reopened after the draw (GCO-007), else null. In the future only. */
+  reopenedUntil: string | null;
 };
 
 // The organiser's view of one exchange for the edit form (GCO-010, slice 13). WHY no assignment,
@@ -78,6 +80,8 @@ export type ExchangeForEdit = {
   giftDay: string;
   /** State at the time of loading, used to decide which fields are editable. */
   state: Database["public"]["Enums"]["exchange_status"];
+  /** True while joining is reopened after the draw: the join-by field edits the reopened date (GCO-010, owner Q9). */
+  joinByReopened: boolean;
 };
 
 // The participant's view of one exchange before the draw (GC-013). WHY no token, emails, user ids or
@@ -94,4 +98,31 @@ export type MemberExchange = Schedule & {
   myList: OwnListSummary;
   /** Before the draw (open, joining_closed) or after it (drawn). */
   state: "open" | "joining_closed" | "drawn";
+  /** The new join-by while joining is reopened after the draw (GCO-007), else null. In the future only. */
+  reopenedUntil: string | null;
+};
+
+/**
+ * What the organiser may know about a repair (GC-017, GCO-011; get_repair_status). WHY no id, email, giver or receiver: the
+ * organiser never reads a pair, so a component cannot be handed one. Names are the people who left; a count is how many givers
+ * need someone new.
+ *   rematch   one fix pairs the orphaned givers with the orphaned receivers
+ *   redraw    no fair fix exists: everyone is drawn again (before the gift day)
+ *   assign    after the gift day: a blind assignment
+ *   only_two  fewer than 3 people left: reopen joining or cancel
+ *   reopened  joining is open again until `reopenedUntil`; no block, only the banner
+ */
+export type RepairKind = "rematch" | "redraw" | "assign" | "only_two" | "reopened";
+
+export type OrganiserRepairStatus = {
+  kind: RepairKind;
+  peopleNeeding: number;
+  /** Display names of the people who left or were removed since the last full draw. */
+  leaverNames: string[];
+  /** "2026-12-12": a date only, as stored. */
+  giftDay: string;
+  /** Only for only_two and reopened. */
+  reopenedUntil: string | null;
+  /** Display names of everyone taking part now. Only for only_two and reopened: "Only {you} and {name} are left". */
+  remainingNames: string[];
 };

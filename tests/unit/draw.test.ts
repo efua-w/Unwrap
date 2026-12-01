@@ -6,6 +6,7 @@ import {
   drawDatePassed,
   drawnBody,
   parseAssignment,
+  parseAssignmentState,
   parseBlockedReason,
   parseMostWanted,
   parseRecipient,
@@ -73,7 +74,7 @@ describe("parseRecipient (GC-014, AC-5, AC-6)", () => {
 
 describe("parseAssignment and parseSummary", () => {
   it("reads exactly the id and the flag", () => {
-    expect(parseAssignment({ assignment_id: A, revealed: false })).toEqual({ assignmentId: A, revealed: false });
+    expect(parseAssignment({ assignment_id: A, revealed: false })).toEqual({ assignmentId: A, revealed: false, personChanged: false });
     expect(parseAssignment({ assignment_id: A, revealed: false, receiver_member_id: A })).toBeNull();
     expect(parseAssignment({ assignment_id: "x", revealed: false })).toBeNull();
     expect(parseAssignment({ assignment_id: A, revealed: "no" })).toBeNull();
@@ -83,12 +84,33 @@ describe("parseAssignment and parseSummary", () => {
     expect(parseAssignment({ assignment_id: A, revealed: true, person_changed: false, waiting: false })).toEqual({
       assignmentId: A,
       revealed: true,
+      personChanged: false,
     });
     expect(
       parseAssignment({ assignment_id: A, revealed: true, person_changed: false, waiting: false, receiver_member_id: A }),
     ).toBeNull();
     expect(parseAssignment({ assignment_id: A, revealed: true, person_changed: false })).toBeNull();
     expect(parseAssignment({ assignment_id: null, revealed: false, person_changed: false, waiting: true })).toBeNull();
+  });
+
+  it("reads the changed flag and the waiting state (GC-014, GC-017) and keeps exact keys", () => {
+    expect(parseAssignmentState({ assignment_id: A, revealed: false, person_changed: true, waiting: false })).toEqual({
+      assignment: { assignmentId: A, revealed: false, personChanged: true },
+      waiting: false,
+    });
+    expect(parseAssignmentState({ assignment_id: null, revealed: false, person_changed: false, waiting: true })).toEqual({
+      assignment: null,
+      waiting: true,
+    });
+    // The old shape reads as "not changed, not waiting".
+    expect(parseAssignmentState({ assignment_id: A, revealed: true })?.waiting).toBe(false);
+    // A waiting row with an id, or a current row with none, or any extra key, is malformed.
+    expect(parseAssignmentState({ assignment_id: A, revealed: false, person_changed: false, waiting: true })).toBeNull();
+    expect(parseAssignmentState({ assignment_id: null, revealed: false, person_changed: false, waiting: false })).toBeNull();
+    expect(
+      parseAssignmentState({ assignment_id: null, revealed: false, person_changed: false, waiting: true, receiver_member_id: A }),
+    ).toBeNull();
+    expect(parseAssignmentState({ assignment_id: null, revealed: false, person_changed: true, waiting: true })).toBeNull();
   });
 
   it("reads the organiser's count and time and caps told at the people", () => {

@@ -8,9 +8,10 @@ import { ExchangeMemberView } from "@/features/exchanges/components/ExchangeMemb
 import { LoadError } from "@/features/exchanges/components/LoadError";
 import { NotAvailable } from "@/features/exchanges/components/NotAvailable";
 import { EXCHANGE_COPY } from "@/features/exchanges/copy";
-import { getMemberExchange, getOrganiserExchange } from "@/features/exchanges/queries";
+import { getMemberExchange, getOrganiserExchange, getRepairStatus } from "@/features/exchanges/queries";
+import type { OrganiserRepairStatus } from "@/features/exchanges/types";
 import { drawDatePassed } from "@/features/draw/format";
-import { getDrawBlockedReason, getDrawSummary, getMyAssignment } from "@/features/draw/queries";
+import { getDrawBlockedReason, getDrawSummary, getMyAssignmentState } from "@/features/draw/queries";
 import type { DrawBlockReason, DrawSummary, MyAssignment } from "@/features/draw/types";
 import { getExclusions } from "@/features/exclusions/queries";
 import type { ExclusionsEntry } from "@/features/exclusions/types";
@@ -60,6 +61,8 @@ async function DetailContent({ id, viewerId, viewerName }: { id: string; viewerI
   let inviteUrl: string | null = null;
   let exclusions: ExclusionsEntry | null = null;
   let assignment: MyAssignment | null = null;
+  let waiting = false;
+  let repair: OrganiserRepairStatus | null = null;
   let drawSummary: DrawSummary | null = null;
   let blocked: DrawBlockReason | null = null;
   try {
@@ -95,12 +98,20 @@ async function DetailContent({ id, viewerId, viewerName }: { id: string; viewerI
     // assignment is read too: an organiser who takes part is a giver, and gets zero rows when they only organise (AC-3).
     const drawn = detail ? detail.exchange.state === "drawn" : member?.state === "drawn";
     if (drawn) {
-      assignment = await getMyAssignment(id);
+      // WHY the state and not just the assignment (GC-017, owner Q1): a giver whose person left has none until the organiser repairs it.
+      ({ assignment, waiting } = await getMyAssignmentState(id));
       if (detail) drawSummary = await getDrawSummary(id).catch(() => null);
+    }
+    // GC-017, GCO-007, GCO-011: what the organiser has to repair after someone left. WHY organiser only (the database answers anyone
+    // else with nothing), and drawn or past the gift day (the blind assignment). WHY its own catch: the block is an extra, so the page
+    // loads without it rather than failing. The answer is a kind, a count and names, never a pair.
+    if (detail && (detail.exchange.state === "drawn" || detail.exchange.state === "event_passed")) {
+      repair = await getRepairStatus(id).catch(() => null);
     }
     // WHY here: the link is built on the server from SITE_URL and the token, and goes only to the
     // organiser's invite section. A closed exchange has no link worth sharing.
-    if (detail?.exchange.isOpen) inviteUrl = await buildInviteUrl(detail.inviteToken);
+    // WHY also while reopened (GCO-007): the invite link works again until the new join-by.
+    if (detail?.exchange.isOpen || detail?.exchange.reopenedUntil) inviteUrl = await buildInviteUrl(detail.inviteToken);
   } catch {
     return <LoadError>{copy.loadError}</LoadError>;
   }
@@ -112,14 +123,29 @@ async function DetailContent({ id, viewerId, viewerName }: { id: string; viewerI
   const timeZone = await readViewerTimeZone();
   if (member) {
     return member.state === "drawn" ? (
-      <ExchangeDrawn role="member" exchange={member} assignment={assignment} timeZone={timeZone} />
+      <ExchangeDrawn role="member" exchange={member} assignment={assignment} waiting={waiting} timeZone={timeZone} />
     ) : (
       <ExchangeMemberView exchange={member} timeZone={timeZone} />
     );
   }
   if (!detail) return <NotAvailable />;
-  if (detail.exchange.state === "drawn") {
-    return <ExchangeDrawn role="organiser" exchange={detail.exchange} assignment={assignment} summary={drawSummary} exclusions={exclusions} timeZone={timeZone} />;
+  // WHY event_passed with a repair too (GC-017): "Give them someone…" is needed after the gift day, and its block lives on this page.
+  if (detail.exchange.state === "drawn" || (detail.exchange.state === "event_passed" && repair !== null)) {
+    return (
+      <ExchangeDrawn
+        role="organiser"
+        exchange={detail.exchange}
+        assignment={assignment}
+        waiting={waiting}
+        summary={drawSummary}
+        exclusions={exclusions}
+        repair={repair}
+        viewerName={viewerName}
+        inviteUrl={inviteUrl}
+        waitingNames={waitingNames}
+        timeZone={timeZone}
+      />
+    );
   }
   return <ExchangeJustStarted
       exchange={detail.exchange}

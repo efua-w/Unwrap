@@ -64,6 +64,9 @@ export function parseDueRow(raw: unknown): { id: string; row: DueRow | null; cod
       changes: Array.isArray(r.changes)
         ? (r.changes as Array<{ field: string; was: string; now: string }>)
         : null,
+      // E19 and E16 only (slice 14): the reader's own "person changed" flag and the repair kind. Never who.
+      personChanged: typeof r.person_changed === "boolean" ? r.person_changed : null,
+      repairKind: str(r.repair_kind),
     },
   };
 }

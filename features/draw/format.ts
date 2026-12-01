@@ -1,6 +1,6 @@
 import { firstName } from "@/features/joining/copy";
 import { DRAW_COPY } from "./copy";
-import type { DrawBlockReason, DrawSummary, ListState, MostWantedItem, MyAssignment, Recipient } from "./types";
+import type { AssignmentState, DrawBlockReason, DrawSummary, ListState, MostWantedItem, MyAssignment, Recipient } from "./types";
 
 // Pure helpers for the draw and reveal screens (GCO-011, GCO-012, GC-014).
 
@@ -57,15 +57,32 @@ export function parseRecipient(raw: unknown): Recipient | null {
 
 const ASSIGNMENT_KEYS = ["assignment_id", "revealed"] as const;
 // WHY both shapes (GC-017, slice 14): the slice 14 migration adds person_changed and waiting. Accepting both exact key
-// sets lets this code deploy before the migration and keep working after it; any other key is still refused.
+// sets lets this code deploy before the migration and keep working after it; any other key is still refused, so no
+// receiver id or name can ride along to the page.
 const ASSIGNMENT_KEYS_SLICE14 = ["assignment_id", "revealed", "person_changed", "waiting"] as const;
 
-export function parseAssignment(raw: unknown): MyAssignment | null {
+/**
+ * The first row of get_my_assignment, as a current assignment or a "waiting" state, or null when it is not exactly one of
+ * the shapes the screen may carry. WHY "waiting" needs a null id and the other needs a real one: a row that claims both (or
+ * neither) is malformed and refused whole.
+ */
+export function parseAssignmentState(raw: unknown): AssignmentState | null {
   if (!isRecord(raw)) return null;
-  if (!hasExactKeys(raw, ASSIGNMENT_KEYS) && !hasExactKeys(raw, ASSIGNMENT_KEYS_SLICE14)) return null;
+  const old = hasExactKeys(raw, ASSIGNMENT_KEYS);
+  if (!old && !hasExactKeys(raw, ASSIGNMENT_KEYS_SLICE14)) return null;
   const { assignment_id, revealed } = raw;
-  if (typeof assignment_id !== "string" || !UUID.test(assignment_id) || typeof revealed !== "boolean") return null;
-  return { assignmentId: assignment_id, revealed };
+  if (typeof revealed !== "boolean") return null;
+  const waiting = old ? false : raw.waiting;
+  const changed = old ? false : raw.person_changed;
+  if (typeof waiting !== "boolean" || typeof changed !== "boolean") return null;
+  if (waiting) return assignment_id === null && !revealed && !changed ? { assignment: null, waiting: true } : null;
+  if (typeof assignment_id !== "string" || !UUID.test(assignment_id)) return null;
+  return { assignment: { assignmentId: assignment_id, revealed, personChanged: changed }, waiting: false };
+}
+
+/** The caller's current assignment, or null for a waiting giver or a malformed row. */
+export function parseAssignment(raw: unknown): MyAssignment | null {
+  return parseAssignmentState(raw)?.assignment ?? null;
 }
 
 export function parseSummary(raw: unknown): DrawSummary | null {
