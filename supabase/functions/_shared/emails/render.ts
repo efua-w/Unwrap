@@ -1,4 +1,4 @@
-import { budgetText, formatGiftDay, formatMoment } from "./dates.ts";
+import { budgetText, formatGiftDay, formatMoment, formatMomentAt } from "./dates.ts";
 import { firstName, oneLine } from "./escape.ts";
 import { renderHtml, renderText, type EmailContent } from "./layout.ts";
 import { exchangeLink, inviteLink, notificationsLink, participantsLink, recipientLink, revealLink } from "./links.ts";
@@ -135,6 +135,51 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
         reason: `You're getting this because ${organiser} sent you a reminder in ${exchange}.`,
       };
     }
+    case "E13": {
+      // E13 "Exchange cancelled" (GCO-013, board Email-E13, slice 15). WHY no button and no settings link: it is mandatory and there
+      // is nothing to do. WHY the organiser by first name and nothing else: the board names who cancelled. It never says who gave to
+      // whom, even when names were drawn. The account-deletion wording (organiser_left_unwrap) is slice 16 and is not built here.
+      const organiser = other || "The organiser";
+      return {
+        subject: `${exchange} has been cancelled`,
+        preview: "Your wishlist is still yours to use.",
+        heading: `${exchange} is cancelled`,
+        greeting: greeting(input.toName),
+        paragraphs: [
+          `${organiser} has cancelled ${exchange}.`,
+          "There's nothing you need to do, and you won't get any more emails about it. Your wishlist is still yours to use.",
+        ],
+        signoff: "All the best,",
+        reason: `You're getting this because you were in ${exchange}.`,
+      };
+    }
+    case "E14": {
+      // E14 "You're now the organiser" (GCO-014, board Email-E14, slice 15). WHY the "What's next" row is left out unless the draw
+      // moment is known: no copy is approved for a draw the organiser starts by hand, and a wrong count is worse than no row
+      // (docs/copy-pending.md). WHY no pair: it says who handed over, a moment and two counts, and that nobody can see who got whom.
+      const organiser = other || "The organiser";
+      const step = input.nextStep ?? null;
+      const when = step && !step.drawn && step.drawAt ? formatMomentAt(step.drawAt, input.toTimezone) : null;
+      const counts =
+        step && step.wishlistsIn !== null && step.wishlistsOf !== null
+          ? ` ${step.wishlistsIn} of ${step.wishlistsOf} wishlists are in.`
+          : "";
+      return {
+        subject: `You're now the organiser of ${exchange}`,
+        preview: "You can invite people, edit dates and draw names.",
+        details: when ? [{ label: "What's next", value: `Names are drawn on ${when}.${counts}` }] : undefined,
+        heading: "You're the organiser now",
+        greeting: greeting(input.toName),
+        paragraphs: [
+          `${organiser} has made you the organiser of ${exchange}.`,
+          "You can now invite people, approve requests, edit the dates and draw names. You still can't see who got whom. Nobody can.",
+          "Rather not organise it? You can hand it to someone else who's taking part, from the exchange page.",
+        ],
+        cta: { label: "View exchange", url: exchangeLink(base, input.exchangeId) },
+        signoff: "Happy gifting,",
+        reason: `You're getting this because you're now organising ${exchange}.`,
+      };
+    }
     case "E15": {
       // WHY the reason comes from the count (owner, slice 12): under 3 people is "too few", 3 or more means the pairs ruled
       // out every fair draw. The claim carries the count and nothing about who. Organiser only, always sent (Q4): no settings link.
@@ -158,10 +203,11 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
         paragraphs: [
           `${tried} ${cause}`,
           // pending: the board's "To fix it: Invite at least one more person and move the join-by date, or cancel the exchange.
-          // Once you do, we'll try again at the new draw time." needs slice 13 (edit date, retry) and slice 15 (cancel).
+          // Once you do, we'll try again at the new draw time." keeps its retry promise out (docs/copy-pending.md).
+          // Slice 15 (owner OC-6): only ", or cancel the exchange" is restored. The retry promise stays out.
           few
-            ? "Open the exchange to see where things stand."
-            : "To fix it, remove a pair, then draw names yourself from the exchange page.",
+            ? "Open the exchange to see where things stand, or cancel the exchange."
+            : "To fix it, remove a pair, then draw names yourself from the exchange page, or cancel the exchange.",
         ],
         cta: { label: few ? "View exchange" : "Fix the draw", url: exchangeLink(base, input.exchangeId) },
         signoff: "Happy gifting,",

@@ -259,3 +259,59 @@ The board exists and is specified, but it is tagged **"Recommendation"** and **P
 - F1 was real: before M1, `fix_pairs` ran on a cancelled exchange with an orphaned giver (450 shows `rematch/1`, then the guard fixed it). F2 and F3 confirmed red before M1.
 - `send_email_invite` is revoked from `authenticated` (owner decision 2026-11-17), so 450 pins 42501 for it; a re-enable must add its own guard.
 - Runner: all intermediate runs via `docker exec -i supabase_db_unwrap psql`; the final PASS above is the official `supabase test db`. A first stray `db reset` launched by a mis-backgrounded command overlapped the second one; the final reset completed cleanly (exit 0).
+
+## Builder — round 2 (progress notes) — 2026-12-02
+- Step 11 done: activity kinds became_organiser/organiser_changed in types/parse/group/copy + unit tests.
+- Step 12 done: E13/E14 rendered (render.ts, types.ts, dates.ts formatMomentAt), routed (process.ts parseNextStep, index.ts reads next_step via get_outbox_payload), E15 cancel clause restored, 90 email tests pass. NOTE: default vitest forks pool fails in this shell with 'Cannot read properties of undefined (reading config)' (started mid-session, also on untouched files); --pool=vmThreads works.
+- Steps 13-17 in progress: finish-copy.ts, types/queries/actions, Cancel/HandOver/Complete sheets, OrganiserTools, ExchangeDrawn/JustStarted/Complete/Cancelled components written; page wiring + Past row next.
+
+- Steps 13-18 done (app layer, docs). Step 19: tsc, lint, tokens:check, vitest (vmThreads pool), build pass; slice 15 e2e 18/18 at 390/768/1440. Found and fixed a slice 14 parser bug on the way (docs/progress.md item 146). Full handoff below.
+
+---
+
+## Builder — round 2 — 2026-12-02
+- Task: slice-15 — app layer (plan steps 11-19): Activity kinds, E13/E14 emails, types/queries/actions, Cancel, cancelled page and Past row, Hand over, Complete, never-drawn block, docs, checks
+- Requirements: GCO-013, GCO-014, GCO-015; owner answers Q1-Q14, OC-1 to OC-6, C1, E13/E14 specs; Board copy section of this log
+- Files/components: see "Changes" in the report returned to the main session (new: `features/exchanges/{finish-copy,closes}.ts`, `components/{CancelExchangeSheet,HandOverSheet,CompleteCard,FinishedSection,ExchangeComplete,ExchangeCancelled,NeverDrawnBlock}.tsx`, `tests/unit/finish.test.ts`, `tests/e2e/finish-signed-in.spec.ts`; changed: exchange page, Exchanges list, OrganiserTools, ExchangeDrawn, ExchangeJustStarted, ExchangeMemberView, RepairBlock, ReopenJoiningSheet, queries/types/actions, repair parser, activity feature, email shared files and `send-emails`)
+- Work completed: all of steps 11-19 except the signed-in click-through by a person and the visual comparison against the design canvases (neither could be done by this agent). Slice 15 e2e (18 tests, 3 widths, includes the opt-in draw-then-complete flow) passes on the local stack.
+- Outstanding issues: migrations M0-M4 not yet applied to the hosted dev project; `send-emails` not yet redeployed; docs/progress.md items 140-146; copy-pending rows for the owner.
+- Next action: tester round 1, then reviewer; main session applies the migrations with the owner.
+- Checks (builder round 2): `npx tsc --noEmit` pass; `npm run lint` pass; `npm run tokens:check` pass; `npx vitest run --pool=vmThreads` 23 files / 576 tests pass (the default pool fails in this shell with a Vitest worker error on every file, even untouched ones, so the plain command was not usable); `npm run build` pass (first run stops on the Next.js upgrade notice, the retry passes); `tests/e2e/finish-signed-in.spec.ts` 18/18 at 390/768/1440 on the local stack (opt-in draw-then-complete included); `tests/e2e/leave-repairs-signed-in.spec.ts` 3/3 draw-and-repair at three widths after the parser fix. Wider signed-in run (exchanges, invite-join, edit, approval-participants, activity): 96 of 114 passed first time; 9 more were stale assertions about Cancel and Leave, fixed and re-run green; 9 still fail for reasons outside slice 15 (see report).
+
+---
+
+## Tester — round 1 — 2026-12-02
+- Task: slice-15 — tester verdict on the database and app layers
+- Verdict: PASS. No Critical or High findings.
+- Findings: T1-1 (Medium): a member of a drawn exchange past the gift day who is waiting for a repair was shown the never-drawn block ("Waiting for {organiser} to set new dates."). Wrong information, no data leak. Root cause confirmed as progress item 146. T1-2 (Low): E14 body was one paragraph where the board has two.
+- Checks: e2e 18/18 finish and 9/9 leave-repairs, after a first-run failure caused by the environment. The picker shows names only, and all owner decisions were verified in code.
+- Next action: builder fixes T1-1 and T1-2.
+
+---
+
+## Builder — round 3 — 2026-12-02
+- Task: slice-15 — fix tester round 1: T1-1 (waiting needs a draw) and T1-2 (E14 two paragraphs)
+- Requirements: GC-017 waiting state, GCO-014 E14 board copy
+- Files/components: `supabase/migrations/20261202120000_waiting_needs_a_draw.sql` (new), `supabase/tests/security/490_waiting_needs_a_draw.sql` (new), `app/(app)/exchanges/[id]/page.tsx`, `supabase/functions/_shared/emails/render.ts`, `tests/unit/emails.test.ts`, `tests/e2e/finish-signed-in.spec.ts`, `docs/progress.md` (item 146)
+- Work completed: T1-1 fixed at the root: `get_my_assignment` (create or replace, same shape and grants, so `database.types.ts` does not change) returns the waiting row only when `private.exchange_drawn_at(p_exchange) is not null`. pgTAP 490 written first and seen red on the never-drawn case before the migration. The page workaround is now `member.state === "drawn" || (event_passed && (assignment !== null || waiting))`, in both places it appeared (the same flaw was also in the `drawn` flag around line 118). T1-2: E14 is two paragraphs, test updated.
+- Outstanding issues: migration 20261202120000 is a sixth, unapplied migration; the main session applies it with the rest. No type regeneration needed.
+- Next action: tester re-test T1-1 and T1-2, then reviewer.
+- Checks: `npx supabase db reset` then `npx supabase test db` Files=54, Tests=1376, PASS. tsc, lint, tokens:check pass. `npx vitest run --pool=vmThreads` 23 files, 577 tests pass. e2e with E2E_ALLOW_DRAW=1 on port 3000: finish + leave-repairs 26 passed, 4 failed in the first run (3 were the new test, whose first version counted a waiting row that only renders with a list attached, a test bug; 1 was a desktop Cancel test that failed once and passed on re-run, not reproduced, cause not identified). After correcting the new test, the new test and the Cancel test pass at 390/768/1440 (6/6). I did not re-run the whole two files after that edit.
+- Test 490 location: new file, because 310 and 460 each own a different feature, and 420 already covers the orphan positive but not the never-drawn negative; 490 holds both sides in one place.
+
+---
+
+## Reviewer — round 1 — 2026-12-02
+- Task: slice-15 review (GCO-013, GCO-014, GCO-015)
+- Verdict: **APPROVED.** No Critical, High or Medium findings. Migrations 1-5 need no amendment before they are applied.
+- Work completed: full read of the task log and CLAUDE.md; full diff against origin/main; the writable-guard audit rebuilt independently from every `create function public.*` in supabase/migrations, plus a check for direct-table write policies; targeted reads of get_participants, the recipient/mark allowlists, update_exchange, get_draw_summary, private.orphans, exchanges_visible, ListRow, Sheet, Button. Did not re-run the suites.
+- Pair secrecy: verified clean end to end. No new function reads private.assignments for content; drawn-ness is read only through private.exchange_drawn_at (a moment), satisfying test 220 #41. No return shape, email payload or Activity row carries a giver, receiver or address. C1 holds in the SQL, the type and the component. The new organiser gains nothing: every organiser read keys off exchanges.organiser_id live, and the only draw read stays the per-giver get_my_assignment. Error mapping leaks nothing, and the organiser check precedes the writable guard everywhere, so a member or outsider still learns no state.
+- Writable guard: confirmed exhaustive. There are **no** insert/update/delete RLS policies on exchanges, exchange_members, assignments, join_requests or activity_events, so every exchange write goes through an RPC and the RPC-level audit is complete. Wishlist write policies are owner-scoped and deliberately survive, which is what the Cancel copy promises.
+- Findings, all Low: R1-1 (member "never drawn" still inferred from the viewer's own assignment; latent, no reachable case found) -> open item 148. R1-2 (caret on a non-interactive ListRow) -> **fixed in this slice**. R1-3 (edit sub-line paraphrased from the board) -> **fixed in this slice**, COMPLETE_COPY.editSub added. R1-4 (getHandOverCandidates catch hides a read failure) -> item 149. R1-5 (completion does not settle pending join requests) -> item 150. R1-6 (organiser_tz does not follow the organiser) -> item 151. R1-7 (every false from private.complete_exchange reported as hint `complete`) -> item 152.
+- Tester findings: T1-1 resolved at the root in migration 20261202120000 with pgTAP 490 written first; T1-2 resolved. The two things the tester could not do are the two the slice still owes (item 144).
+
+## Main session — 2026-12-02
+- Verified independently, not taken on report: `npx supabase test db` -> Files=54, Tests=1376, Result: PASS. Full e2e re-run of both specs with E2E_ALLOW_DRAW=1 at 390/768/1440 -> **30 passed**, clearing the one flaky Cancel test the builder saw. typecheck, lint, tokens:check pass; 577 unit tests pass (`--pool=vmThreads`; plain `npx vitest run` is broken in this shell on every file, untouched ones included, and no test config was changed - environment fault, to be confirmed in CI).
+- Fixed the reviewer's R1-2 and R1-3 directly; logged R1-1 and R1-4 to R1-7 as open items 148-152.
+- Corrected a branch error: the branch had been cut from a stale local main and was missing merged PR #33, so the builder independently re-fixed the same slice 14 parser bug. origin/main merged in and the duplicate resolved to the already-merged version.
+- Still owed before "Done": the six migrations applied to the hosted project (owner approval), `send-emails` redeployed (item 141), the owner's signed-in click-through and the design-canvas comparison (item 144).

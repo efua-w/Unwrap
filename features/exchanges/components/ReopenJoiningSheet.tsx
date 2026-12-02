@@ -13,6 +13,7 @@ import { firstName } from "@/features/joining/copy";
 import { localTodayYmd } from "@/lib/dates/calendar";
 import { formatDay, formatYmdDay } from "@/lib/dates/format";
 import { reopenJoining } from "../actions";
+import { CANCEL_COPY } from "../finish-copy";
 import { REOPEN_COPY } from "../repair-copy";
 
 type Props = {
@@ -27,12 +28,14 @@ type Props = {
   takingPart: boolean;
   /** The viewer's zone: the date the organiser picks, and the date in the toast, are in it. */
   timeZone: string;
+  /** Closes this sheet and opens Cancel exchange (board Org-Reopen-default: "Cancel exchange instead…"). */
+  onCancelInstead: () => void;
 };
 
 // GCO-007 Reopen joining (S38; boards Org-Reopen-default, -filled, -done). Only 2 people are left, so names cannot be drawn.
-// WHY no "Cancel exchange instead…" (owner Q4, Q13): Cancel arrives with slice 15. WHY the database decides again: it checks
+// "Cancel exchange instead…" hands over to the Cancel sheet (slice 15, GCO-013). WHY the database decides again: it checks
 // that only 2 are left, that the date is ahead and before the gift day, and refuses otherwise, which maps to a line under the field.
-export function ReopenJoiningSheet({ open, onClose, exchangeId, giftDay, otherNames, takingPart, timeZone }: Props) {
+export function ReopenJoiningSheet({ open, onClose, exchangeId, giftDay, otherNames, takingPart, timeZone, onCancelInstead }: Props) {
   const router = useRouter();
   const toast = useToast();
   const { online, reportNetworkError } = useNetworkStatus();
@@ -102,6 +105,9 @@ export function ReopenJoiningSheet({ open, onClose, exchangeId, giftDay, otherNa
           {online ? null : <p className="text-body-sm-regular text-text-secondary">{REOPEN_COPY.offline}</p>}
           <Button fullWidth busy={busy} disabled={!online} onClick={submit}>
             {REOPEN_COPY.confirm}
+          </Button>
+          <Button variant="destructive-text" fullWidth disabled={busy} onClick={onCancelInstead}>
+            {CANCEL_COPY.insteadAction}
           </Button>
           <Button variant="text" fullWidth disabled={busy} onClick={close}>
             {DRAW_COPY.notNow}

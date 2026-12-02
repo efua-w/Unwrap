@@ -5,7 +5,7 @@ import { isUuid } from "@/lib/validation/wishlist";
 import { parseMyExchangeList } from "@/features/exchange-list/parse";
 import { activeReopen, effectiveJoinBy } from "./join-by";
 import { parseRepairStatus } from "./repair";
-import type { ExchangeForEdit, ExchangeListItem, MemberExchange, OrganiserExchange, OrganiserRepairStatus, OwnListSummary, PersonLine } from "./types";
+import type { CancelledExchangeView, ExchangeForEdit, ExchangeListItem, HandOverCandidate, MemberExchange, OrganiserExchange, OrganiserRepairStatus, OwnListSummary, PersonLine } from "./types";
 
 // Reads for Exchanges and the exchange page (GC-008, GC-013, GCO-004). Every query runs under the
 // signed-in person's Row Level Security, which already limits rows to exchanges they are in.
@@ -56,6 +56,15 @@ export async function listMyExchanges(viewerId: string): Promise<ExchangeListIte
     .order("created_at", { ascending: false });
   if (error) throw new Error("Could not read exchanges.");
 
+  // GCO-013, Q5: the Past row for a cancelled exchange says who cancelled it. WHY one read for all and only when one is cancelled: the
+  // view has no organiser name, and get_my_cancelled_exchanges answers an active member or the organiser with a first name and nothing else.
+  const cancelledBy = new Map<string, string>();
+  if (data.some((row) => row.cancelled_at !== null)) {
+    const { data: cancelled, error: cancelledError } = await supabase.rpc("get_my_cancelled_exchanges");
+    if (cancelledError || !cancelled) throw new Error("Could not read exchanges.");
+    for (const c of cancelled) cancelledBy.set(c.exchange_id, c.cancelled_by_first);
+  }
+
   return data.map((row) => {
     const exchange = fromView(row);
     return {
@@ -73,39 +82,50 @@ export async function listMyExchanges(viewerId: string): Promise<ExchangeListIte
       joinedAt: row.people.find((m) => m.user_id === viewerId)?.joined_at ?? exchange.createdAt,
       createdAt: exchange.createdAt,
       isPast: exchange.isPast,
+      cancelled: exchange.cancelled,
+      cancelledByFirst: exchange.cancelled ? (cancelledBy.get(exchange.id) ?? null) : null,
     };
   });
 }
 
 // WHY the token sits beside `exchange`, not inside OrganiserExchange: only the organiser's page
 // receives it, to build the invite link (GCO-004). The list and view types never carry it.
-export type OrganiserExchangeDetail = { exchange: OrganiserExchange; inviteToken: string };
+// WHY the token is null once complete (slice 15): the database refuses it for a complete exchange, and there is no link left to share.
+export type OrganiserExchangeDetail = { exchange: OrganiserExchange; inviteToken: string | null };
 
 // One exchange for its organiser, or null when it is missing, cancelled, someone else's, or the
 // viewer is only a member. WHY one answer for all of them: the page says "This exchange isn't
-// available to you" without confirming the exchange exists (GC-029, S47).
-export async function getOrganiserExchange(id: string, viewerId: string): Promise<OrganiserExchangeDetail | null> {
+// available to you" without confirming the exchange exists (GC-029, S47). WHY complete is null unless asked for (slice 15): only the
+// exchange page shows a finished exchange; Participants, Exclusions, Edit and the draw pages must keep refusing it.
+export async function getOrganiserExchange(
+  id: string,
+  viewerId: string,
+  options: { includeComplete?: boolean } = {},
+): Promise<OrganiserExchangeDetail | null> {
   if (!isUuid(id)) return null;
   const supabase = await createClient();
   const { data: viewRow, error } = await supabase.from("exchanges_visible").select("*").eq("id", id).maybeSingle();
   if (error) throw new Error("Could not read the exchange.");
   const row = viewRow ? fromView(viewRow) : null;
-  // WHY cancelled is "not available": cancelling arrives in slice 15, and get_exchange_invite_token
-  // does not refuse a cancelled exchange yet (progress open item).
+  // WHY cancelled is null here: the page asks get_cancelled_exchange for it, and get_exchange_invite_token refuses it (slice 15, item 57).
   if (!row || row.organiserId !== viewerId || row.cancelled) return null;
 
-  const [people, state, token] = await Promise.all([
+  const [people, state] = await Promise.all([
     supabase.rpc("get_exchange_people", { p_exchange: id }),
     supabase.rpc("exchange_state", { p_exchange: id }),
-    supabase.rpc("get_exchange_invite_token", { p_exchange: id }),
   ]);
   if (people.error || state.error) throw new Error("Could not read the exchange.");
-  // WHY "not available" once complete (slice 12, GCO-015; plan Q9): an exchange closes by itself after the gift day, and its page
-  // arrives with slice 15. Until then the organiser gets the same answer a member already gets, not the pre-draw page.
-  if (state.data === "complete") return null;
-  if (token.error) {
-    if (token.error.code === NOT_FOUND) return null;
-    throw new Error("Could not read the invite link.");
+  const complete = state.data === "complete";
+  if (complete && !options.includeComplete) return null;
+  // WHY not asked once complete: get_exchange_invite_token refuses a complete exchange, and there is nothing to share.
+  let inviteToken: string | null = null;
+  if (!complete) {
+    const token = await supabase.rpc("get_exchange_invite_token", { p_exchange: id });
+    if (token.error) {
+      if (token.error.code === NOT_FOUND) return null;
+      throw new Error("Could not read the invite link.");
+    }
+    inviteToken = token.data;
   }
 
   const lines = toPersonLines(people.data);
@@ -114,7 +134,7 @@ export async function getOrganiserExchange(id: string, viewerId: string): Promis
   const myList = takingPart ? await readOwnList(id) : null;
 
   return {
-    inviteToken: token.data,
+    inviteToken,
     exchange: {
       id: row.id,
       name: row.name,
@@ -157,9 +177,9 @@ async function readOwnList(id: string): Promise<OwnListSummary> {
   return { source: parsed.source, name: parsed.name, itemCount: parsed.itemCount };
 }
 
-// One exchange for an active member who is not the organiser, before or after the draw, or null. WHY one answer:
-// missing, cancelled, not a member, left and removed all give "isn't available to you" (GC-029). The states after
-// the draw (event passed, complete) arrive with slice 15.
+// One exchange for an active member who is not the organiser, in any state but cancelled, or null. WHY one answer:
+// missing, cancelled, not a member, left and removed all give "isn't available to you" (GC-029); the page asks
+// get_cancelled_exchange for a cancelled one. Event passed and complete are shown since slice 15.
 export async function getMemberExchange(id: string, viewerId: string): Promise<MemberExchange | null> {
   if (!isUuid(id)) return null;
   const supabase = await createClient();
@@ -176,7 +196,7 @@ export async function getMemberExchange(id: string, viewerId: string): Promise<M
   // WHY: get_exchange_people answers active members only, so an empty or me-less answer is "not a member".
   const lines = toPersonLines(people.data);
   if (!lines.some((p) => p.isMe)) return null;
-  if (state.data !== "open" && state.data !== "joining_closed" && state.data !== "drawn") return null;
+  if (!state.data || state.data === "cancelled") return null;
   const organiser = lines.find((p) => p.isOrganiser);
   if (!organiser) throw new Error("Could not read the exchange.");
 
@@ -256,4 +276,33 @@ export async function getExchangeStates(ids: readonly string[]): Promise<Map<str
     }),
   );
   return new Map(answers.filter((a): a is readonly [string, ExchangeStatus] => a !== null));
+}
+
+// What a person sees opening a cancelled exchange (GCO-013, Q12), or null when it is not cancelled or they were never in it (the
+// database gives both the same empty answer, so the page shows "not available"). WHY a function and not the view: a member reads
+// the organiser's first name here and nothing else about them, and the shape carries no id and no email.
+export async function getCancelledExchange(id: string): Promise<CancelledExchangeView | null> {
+  if (!isUuid(id)) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_cancelled_exchange", { p_exchange: id });
+  if (error || !data) throw new Error("Could not read the exchange.");
+  const row = data[0];
+  if (!row) return null;
+  if (typeof row.exchange_name !== "string" || row.exchange_name === "" || typeof row.cancelled_by_first !== "string") {
+    throw new Error("Could not read the exchange.");
+  }
+  return { exchangeName: row.exchange_name, cancelledByFirst: row.cancelled_by_first };
+}
+
+// The people the organiser can hand organising to (GCO-014). Names only (owner C1: addresses show on Participants only). Empty for
+// anyone who is not the organiser and for an exchange that is cancelled or complete.
+export async function getHandOverCandidates(id: string): Promise<HandOverCandidate[]> {
+  if (!isUuid(id)) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_hand_over_candidates", { p_exchange: id });
+  if (error || !data) throw new Error("Could not read the people.");
+  return data.map((row) => {
+    if (typeof row.member_id !== "string" || typeof row.display_name !== "string") throw new Error("Could not read the people.");
+    return { memberId: row.member_id, name: row.display_name };
+  });
 }

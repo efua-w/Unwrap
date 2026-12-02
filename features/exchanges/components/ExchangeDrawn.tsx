@@ -19,9 +19,12 @@ import { formatDay, formatDayTime, formatYmdDay, zoneShortName } from "@/lib/dat
 import { budgetLabel } from "@/lib/money/budget";
 import { EXCHANGE_COPY } from "../copy";
 import { peopleIn } from "../people";
-import type { MemberExchange, OrganiserExchange, OrganiserRepairStatus, OwnListSummary } from "../types";
+import { COMPLETE_COPY } from "../finish-copy";
+import type { HandOverCandidate, MemberExchange, OrganiserExchange, OrganiserRepairStatus, OwnListSummary } from "../types";
 import { CHANGED_COPY, REOPEN_COPY } from "../repair-copy";
+import { closesByItselfDay } from "../closes";
 import { lastJoinDay } from "../timeline";
+import { CompleteCard } from "./CompleteCard";
 import { ExchangeDetailHeader } from "./ExchangeDetailHeader";
 import { LeaveSheet } from "./LeaveSheet";
 import { OrganiserTools } from "./OrganiserTools";
@@ -45,6 +48,8 @@ type Props = {
       /** Built on the server; only while joining is reopened (GCO-007). */
       inviteUrl: string | null;
       waitingNames: readonly string[];
+      /** The people who can take over, names only (GCO-014, owner C1). */
+      handOverCandidates: readonly HandOverCandidate[];
     }
   | { role: "member"; exchange: MemberExchange }
 );
@@ -54,7 +59,7 @@ type Props = {
 // organiser who only organises. WHY one: the sections are the same and must not drift (Dates, People, the note).
 // WHY the organiser's view has a "Names drawn" section and no pair of any kind: it knows a count and a time, and the
 // props have no field for more (pair secrecy). WHY Organiser tools shows Exclusions and Edit details (GCO-010, slice 13 Q9):
-// Hand over and Cancel arrive with slices 14 and 15. WHY no "Leave exchange…": slice 14. The ActionCard is the reveal
+// Slice 15 adds Hand over organising… and Cancel exchange…, and the "Mark as complete" card once the gift day has ended. The ActionCard is the reveal
 // prompt until the giver has revealed once, then the "You're buying for {first}." card (slice 11, GC-015; not dismissible, owner B1).
 // WHY the person's name is read by RecipientNameProvider and not here: it must never be in the server-rendered page.
 export function ExchangeDrawn(props: Props) {
@@ -67,6 +72,9 @@ export function ExchangeDrawn(props: Props) {
   const gift = formatYmdDay(e.giftDay) ?? "";
   const list: OwnListSummary | null = e.myList;
   const summary = organiser ? props.summary : null;
+  // GCO-015: the gift day has ended but the exchange is not complete yet. The organiser can mark it complete, a member is told when it closes.
+  const passed = e.state === "event_passed";
+  const closes = closesByItselfDay(e.giftDay);
 
   const second = organiser
     ? `${takingPart ? DRAW_COPY.organiserTakingPart : DRAW_COPY.justOrganisingLine} · ${copy.spends(budgetLabel(e.budget))}`
@@ -123,6 +131,12 @@ export function ExchangeDrawn(props: Props) {
           />
         </div>
       ) : null}
+      {/* GCO-015 (board Exchange-Detail-ocomplete): once the gift day has ended, the organiser can mark it complete. */}
+      {organiser && passed ? (
+        <div className="md:max-w-reading-max">
+          <CompleteCard exchangeId={e.id} exchangeName={e.name} giftDayText={gift} closesText={closes} />
+        </div>
+      ) : null}
       {/* WHY: once revealed the card's condition is gone, so an old Dismiss must not hide a later one. */}
       {assignment && key && assignment.revealed ? <CardReset cardKey={key} /> : null}
       <div className="flex flex-col gap-32 md:max-w-reading-max">
@@ -138,6 +152,16 @@ export function ExchangeDrawn(props: Props) {
               ? REOPEN_COPY.banner(formatDay(new Date(e.reopenedUntil), timeZone))
               : REOPEN_COPY.memberLine(formatDay(new Date(e.reopenedUntil), timeZone))}
           </p>
+        ) : null}
+
+        {/* GCO-015 (board Exchange-Detail-passed): a member is told the exchange closes by itself, and may still open their person's wishlist. */}
+        {!organiser && passed ? (
+          <section aria-labelledby="passed-heading" className="flex flex-col gap-8">
+            <h2 id="passed-heading" className="text-heading-4">
+              {COMPLETE_COPY.passedTitle(gift)}
+            </h2>
+            <p className="text-body-base-regular text-text-secondary">{COMPLETE_COPY.passedBody(closes)}</p>
+          </section>
         ) : null}
 
         {summary ? (
@@ -209,6 +233,10 @@ export function ExchangeDrawn(props: Props) {
             exclusions={props.exclusions}
             draw={null}
             editHref={`/exchanges/${e.id}/edit`}
+            editSub={COMPLETE_COPY.editSub}
+            handOverCandidates={props.handOverCandidates}
+            takingPart={takingPart}
+            cancel={{ drawn: true, alone: !props.exchange.people.some((p) => !p.isMe) }}
           />
         ) : null}
 

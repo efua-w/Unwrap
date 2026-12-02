@@ -6,7 +6,8 @@
 // unknown_template and gives up after five tries. E15 is the organiser's "couldn't draw", E23 and E24 the two reminders.
 // E11 (slice 13) is "Tell everyone what changed" — sent when the organiser edits exchange details (GCO-010).
 // E16 and E22 (slice 14, GC-017) are the organiser's "someone needs a new person" and the giver's "your person has changed".
-export const EMAIL_TEMPLATES = ["E06", "E07", "E08", "E09", "E10", "E11", "E12", "E15", "E16", "E19", "E21", "E22", "E23", "E24"] as const;
+// E13 and E14 (slice 15, GCO-013, GCO-014) are "exchange cancelled" (to everyone else in it) and "you're now the organiser".
+export const EMAIL_TEMPLATES = ["E06", "E07", "E08", "E09", "E10", "E11", "E12", "E13", "E14", "E15", "E16", "E19", "E21", "E22", "E23", "E24"] as const;
 export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
 
 export function isEmailTemplate(value: string): value is EmailTemplate {
@@ -62,6 +63,11 @@ export type RenderInput = {
    * Unknown or missing reads as the neutral "Choose what to do".
    */
   repairKind?: string | null;
+  /**
+   * E14 only (slice 15, GCO-014): the facts for the "What's next" line, worked out in the database when the hand-over happened.
+   * `drawAt` is set only for an exchange drawn automatically at the join-by moment. WHY no names: it is a moment and two counts.
+   */
+  nextStep?: { drawn: boolean; drawAt: string | null; wishlistsIn: number | null; wishlistsOf: number | null } | null;
 };
 
 export type RenderedEmail = {

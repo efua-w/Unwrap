@@ -442,8 +442,8 @@ for (const { name: width, viewport } of VIEWPORTS) {
           await expect(page.getByText("Ngozi and you.")).toBeVisible();
           await expect(page.getByRole("heading", { name: "From Ngozi" })).toBeVisible();
           await expect(page.getByText("Gifts after the carol service.")).toBeVisible();
-          // AC-24: no link, no organiser tools, no Leave, no Not available.
-          for (const hidden of ["Share the invite link", "Organiser tools", "Invite people", "Leave exchange", NOT_AVAILABLE]) {
+          // AC-24: no link, no organiser tools, no Not available. (Leave exchange is offered to a participant since slice 14.)
+          for (const hidden of ["Share the invite link", "Organiser tools", "Invite people", NOT_AVAILABLE]) {
             await expect(page.getByText(hidden)).toHaveCount(0);
           }
           await expectNoAxeViolations(page);
@@ -560,9 +560,11 @@ for (const { name: width, viewport } of VIEWPORTS) {
         await expect(page.getByRole("heading", { name: "People (3)" })).toBeVisible();
         await expect(page.getByText("You, Femi and Bisi.")).toBeVisible();
         await expect(page.getByText("Nothing yet. Add one so your giver has ideas.")).toBeVisible();
-        for (const hidden of ["Edit details", "Cancel exchange…", "Invite by email"]) {
+        // Slice 15 builds Cancel exchange…, which the organiser is now offered below the tools.
+        for (const hidden of ["Edit details", "Invite by email"]) {
           await expect(page.getByText(hidden)).toHaveCount(0);
         }
+        await expect(page.getByRole("button", { name: "Cancel exchange…" })).toBeVisible();
         // Slice 10 (GCO-011): the Draw names now… row is built.
         await expect(page.getByRole("button", { name: /Draw names now/ })).toBeVisible();
         await expectNoAxeViolations(page);

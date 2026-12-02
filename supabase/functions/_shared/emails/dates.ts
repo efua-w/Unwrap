@@ -63,3 +63,11 @@ const BUDGET_LABELS: Record<string, string> = {
 export function budgetText(preset: string): string | null {
   return BUDGET_LABELS[preset] ?? null;
 }
+
+/** "Fri 27 Nov at 6:00 pm WAT": the E14 "What's next" wording ("{day} at {time} {ZONE}"). Null when the moment is not a date. */
+export function formatMomentAt(iso: string, timeZone: string): string | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const zone = knownZone(timeZone);
+  return `${day(date, zone)} at ${time(date, zone)} ${zoneLabel(date, zone)}`;
+}

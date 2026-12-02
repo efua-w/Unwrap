@@ -42,6 +42,10 @@ function wording(row: ActivityRow, time: string): { title: string; sub: string }
       return { title: ACTIVITY_COPY.personChanged(exchange), sub: ACTIVITY_COPY.drawnSub(time) };
     case "joining_reopened":
       return { title: ACTIVITY_COPY.joiningReopened(exchange), sub: time };
+    case "became_organiser":
+      return { title: ACTIVITY_COPY.becameOrganiser(exchange), sub: time };
+    case "organiser_changed":
+      return { title: ACTIVITY_COPY.organiserChanged(firstName(row.subjectName), exchange), sub: time };
   }
 }
 

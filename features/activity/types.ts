@@ -13,7 +13,9 @@ export type ActivityKind =
   | "exchange_completed"
   | "names_drawn_again"
   | "person_changed"
-  | "joining_reopened";
+  | "joining_reopened"
+  | "became_organiser"
+  | "organiser_changed";
 
 /** The kinds with no subject: the row says what happened and names no person (a reminder, a draw, a completion). */
 // names_drawn_again, person_changed and joining_reopened (slice 14, GC-007, GC-017) name nobody either: a changed person is never named.
@@ -25,6 +27,8 @@ export const SUBJECTLESS_KINDS: readonly ActivityKind[] = [
   "names_drawn_again",
   "person_changed",
   "joining_reopened",
+  // slice 15 (GCO-014): the new organiser is told it is them, with no name. organiser_changed is NOT here: its subject is the new organiser.
+  "became_organiser",
 ];
 
 /** One event as get_my_activity returns it. `createdAt` stays the database's own string so a keyset

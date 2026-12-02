@@ -1707,6 +1707,8 @@ Organiser is a participant with all participant abilities, unless they chose "No
 
 **Updated in v1.1:** offers Hand over organising instead.
 
+**Updated 2026-12-02 (slice 15, decided by Tobechukwu Olih, owner answers Q1–Q14, OC-1 to OC-6, C1):** Cancel exchange… is a button below the Organiser tools list on every organiser state (before the draw, after it, the blocked draw, the never-drawn block, and complete is excluded because nothing can change then); the only-2-left card and the Reopen sheet ("Cancel exchange instead…") reach it too (Q2). The sheet has three bodies: before the draw, after the draw ("The pairs stay unreadable, so nobody will ever see them"), and nobody else joined ("there's nobody to tell"), and "Hand over organising instead" shows only when someone else is taking part. Everyone else is emailed (E13) and there is no Activity event (Q7); pending join requests are declined silently (OC-1). The organiser lands on Exchanges with the toast "{exchange} is cancelled. Everyone was told." A cancelled exchange sits in Past as "Cancelled by {First}." with no reason, because none is stored (Q5). A person who was in it opens "{exchange} was cancelled", naming the canceller's first name (Q12); the organiser sees the same page (OC-3). E15 now ends ", or cancel the exchange" (Q14, OC-6).
+
 **As Organiser, I want to** cancel an exchange and tell everyone, **so that** it ends cleanly.
 
 #### Context
@@ -1722,7 +1724,7 @@ Organiser is a participant with all participant abilities, unless they chose "No
 
 #### Edge cases — Non-standard scenarios
 
-- Participants opening it later → Not available, "was cancelled".
+- Participants opening it later → "{exchange} was cancelled" with "{First} cancelled it, and everyone in it was told. Your wishlist is still yours to use." (Q12). Someone who was never in it, or left, gets Not available.
 
 #### RAIDS — Risks, Assumptions, Issues, Dependencies
 
@@ -1735,6 +1737,8 @@ Organiser is a participant with all participant abilities, unless they chose "No
 ### GCO-014 · Hand over organising
 
 **Updated in v1.1:** in v1. Instant, can't be declined, can be passed on.
+
+**Updated 2026-12-02 (slice 15, decided by Tobechukwu Olih, owner answers Q1–Q14, OC-1 to OC-6, C1):** Entry is the Organiser tools row "Hand over organising…" (shown only when someone else is taking part) and the Cancel sheet's "Hand over organising instead". The picker lists people taking part by name only, with no email: addresses show on Participants only (C1, a deviation from the board). Participants' emails, exclusions and join requests move to the new organiser, and the old organiser loses them (Q4); unsent organiser-only emails for the old organiser (E08, E15, E16) are cancelled (OC-2). The new organiser gets E14 and an Activity row, everyone else (the previous organiser included) gets "{name} is now the organiser" (Q6). An organiser who takes part stays on the exchange page with the toast "{First} is now the organiser. Everyone was told."; one who only organised leaves and lands on Exchanges with "{First} is now the organiser of {exchange}. You've left it." (Q10). The hand-over is refused once the exchange is cancelled or complete.
 
 **As Organiser, I want to** make someone else the organiser, **so that** the exchange continues if I step away or delete my account.
 
@@ -1770,6 +1774,8 @@ Organiser is a participant with all participant abilities, unless they chose "No
 
 **Updated in v1.1:** the organiser marks it complete, with an automatic close 7 days after the event; a never-drawn exchange needs a new event date before it can draw.
 
+**Updated 2026-12-02 (slice 15, decided by Tobechukwu Olih, owner answers Q1–Q14, OC-1 to OC-6, C1):** The "Needs you now" card "Gifts were exchanged on {day}" with Mark as complete… appears once the gift day has ended and names were drawn, even while a repair is pending (OC-4, the same as the automatic close). The automatic close, and Mark as complete, also cancel the exchange's unsent emails. A member sees "Gifts were exchanged on {day} / This exchange closes on {day+7}" until then, and Leave is still offered. The complete page drops "You bought for {name}" (Q3, a deliberate deviation from the board: get_my_recipient refuses once complete); Your part is the list row only, Dates show Names drawn and Gifts exchanged, People have no See all, and there are no tools. The never-drawn block ("The event date has passed and names were never drawn." with Set a new event date and Cancel exchange…, and "Waiting for {organiser} to set new dates." for members) is built (Q13, OC-5); its meta and button wording are pending approval.
+
 **As Organiser, I want to** see an exchange wrap up after the event day, **so that** past exchanges are tidy and I can start another.
 
 #### Context
@@ -1783,7 +1789,7 @@ Organiser is a participant with all participant abilities, unless they chose "No
 - Between the event and completion, the exchange stays Active: leaving, pair repairs (GC-017), hand-over and got-it marks still work.
 - On completion it moves to Past and is read-only: nothing can be edited, cancelled, left or fixed, and got-it marks can't change.
 - Everyone in it gets Activity "{exchange} is complete."
-- Exchange page: "Finished / Gifts were exchanged on {event}. / There's nothing left to do here. Your wishlist is still yours to use.", Your part ("Your list for this exchange", "You bought for {name}" — your own person only), Dates, People. No tools.
+- Exchange page: "Finished / Gifts were exchanged on {event}. / There's nothing left to do here. Your wishlist is still yours to use.", Your part ("Your list for this exchange"; "You bought for {name}" was dropped 2026-12-02, Q3), Dates, People. No tools.
 - Start another; keep wishlist.
 
 #### Edge cases — Non-standard scenarios

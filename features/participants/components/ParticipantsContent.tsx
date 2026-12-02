@@ -72,7 +72,7 @@ export async function ParticipantsContent({ id, viewerId, viewerName }: { id: st
   try {
     [people, requests] = await Promise.all([getParticipants(id), getJoinRequestsWithEmail(id)]);
     // WHY only while open: "Invite more people" needs a link worth sharing (the same rule as the exchange page).
-    if (exchange.isOpen || exchange.reopenedUntil) inviteUrl = await buildInviteUrl(detail.inviteToken);
+    if ((exchange.isOpen || exchange.reopenedUntil) && detail.inviteToken) inviteUrl = await buildInviteUrl(detail.inviteToken);
   } catch {
     return (
       <div className="flex flex-col gap-24 md:max-w-reading-max">

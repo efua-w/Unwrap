@@ -2,7 +2,7 @@
 // -drawn-m, -busy-m, Exchanges-left, Exchange-Detail-changed-m, Exchange-Reveal-changed-m, Org-Repair-default, -redraw,
 // -several, -assign, -done, Org-Drawn-redraw, Org-Reopen-block, -default, -filled, -done, Org-Remove-after-m (canvases
 // "Unwrap" and "Unwrap • Part 2", read 2026-11-30, docs/tasks/slice-14.md). Lines marked "pending" are not on a board and are
-// listed in docs/copy-pending.md for approval. WHY no "Cancel exchange" line anywhere (owner Q4, Q13): it arrives with slice 15.
+// listed in docs/copy-pending.md for approval.
 
 export const LEAVE_COPY = {
   action: "Leave exchange…",
@@ -37,10 +37,9 @@ export const REPAIR_COPY = {
   // Board Org-Repair-assign.
   assignBody: (day: string) => `Gifts were exchanged on ${day}. Confirm and we'll give them someone at random. You won't see any names.`,
   assignAction: "Give them someone…",
-  // Board Org-Reopen-block. WHY the board's ", or cancel the exchange" is dropped: Cancel ships in slice 15 (GCO-013), and
-  // copy never promises what isn't built (owner decision 2026-12-01, R7).
+  // Board Org-Reopen-block. The board's ", or cancel the exchange." is restored now that Cancel exists (slice 15, owner Q2).
   onlyTwoHeadline: (a: string, b: string) => `Only ${a} and ${b} are left`,
-  onlyTwoBody: "Names need at least 3 people. Invite more people and names are drawn again.",
+  onlyTwoBody: "Names need at least 3 people. Invite more people and names are drawn again, or cancel the exchange.",
   onlyTwoAction: "Invite more people…",
   // Board Org-Repair-default confirm sheet.
   rematchTitle: (exchange: string) => `Fix the pairs for ${exchange}?`,

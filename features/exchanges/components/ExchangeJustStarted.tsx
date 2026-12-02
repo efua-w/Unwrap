@@ -6,7 +6,7 @@ import { budgetLabel } from "@/lib/money/budget";
 import { EXCHANGE_COPY } from "../copy";
 import { peopleIn } from "../people";
 import { lastJoinDay, timelineSteps } from "../timeline";
-import type { OrganiserExchange } from "../types";
+import type { HandOverCandidate, OrganiserExchange } from "../types";
 import { JoinRequestBlock } from "@/features/participants/components/JoinRequestBlock";
 import { ReadinessBlock } from "@/features/participants/components/ReadinessBlock";
 import { NUDGE_COPY } from "@/features/participants/copy";
@@ -21,6 +21,7 @@ import { DrawBlockedCard } from "./DrawBlockedCard";
 import { ExchangeDetailHeader } from "./ExchangeDetailHeader";
 import { InviteSection } from "./InviteSection";
 import { JoiningClosedCard } from "./JoiningClosedCard";
+import { NeverDrawnBlock } from "./NeverDrawnBlock";
 import { OrganiserTools } from "./OrganiserTools";
 import { PeopleSection } from "./PeopleSection";
 import { YourPart } from "./YourPart";
@@ -41,6 +42,10 @@ type Props = {
   exclusions: ExclusionsEntry | null;
   /** Why the scheduled draw could not run, from the organiser-only function. Null when it is not blocked (GCO-011). */
   blocked: DrawBlockReason | null;
+  /** The people who can take over, names only (GCO-014, owner C1). */
+  handOverCandidates: readonly HandOverCandidate[];
+  /** The event date has passed and names were never drawn (GCO-015 Edge 2, owner Q13). Organiser only. */
+  neverDrawn: boolean;
 };
 
 // S14 Exchange-Detail-started (GC-013, GCO-004) with the owner's decisions of 2026-11-09: header
@@ -48,7 +53,7 @@ type Props = {
 // next", and no control whose feature is not built yet (Invite by email, Edit, Draw, Cancel). Slice 5
 // adds Your part (S49 row), People and Organiser tools > Invite people (boards Exchange-Detail-oattached,
 // -oideas, -ostarted, Org-People-default; owner Q14).
-export function ExchangeJustStarted({ exchange, inviteUrl, timeZone, waitingNames, readiness, organiserName, exclusions, blocked }: Props) {
+export function ExchangeJustStarted({ exchange, inviteUrl, timeZone, waitingNames, readiness, organiserName, exclusions, blocked, handOverCandidates, neverDrawn }: Props) {
   const copy = EXCHANGE_COPY.detail;
   // WHY others, not the count: "alone" is about people other than the viewer, who may only be organising.
   const others = exchange.people.filter((p) => !p.isMe);
@@ -62,7 +67,11 @@ export function ExchangeJustStarted({ exchange, inviteUrl, timeZone, waitingName
   const summary = readiness && exchange.canManagePeople ? summariseReadiness(readiness) : null;
   const nudge = NUDGE_COPY;
   // Boards Exchange-Detail-obefore and -ojust: the header leads with readiness once someone else is in.
-  const headerLine = blocked
+  const headerLine = neverDrawn
+    ? alone
+      ? copy.onlyYou
+      : EXCHANGE_COPY.list.rowPeople(peopleIn(exchange.takingPart, exchange.peopleCount))
+    : blocked
     ? DRAW_COPY.blocked.status
     : summary && !alone
       ? `${exchange.takingPart ? nudge.headerWishlists(summary.inCount, summary.total) : nudge.headerPeople(summary.total)} ${
@@ -72,12 +81,13 @@ export function ExchangeJustStarted({ exchange, inviteUrl, timeZone, waitingName
         ? copy.onlyYou
         : EXCHANGE_COPY.list.rowPeople(peopleIn(exchange.takingPart, exchange.peopleCount));
   // WHY not while blocked: the card above is what needs the organiser, and a nudge before a draw that cannot run helps no one.
-  const showReadiness = summary !== null && summary.missing.length > 0 && blocked === null;
+  const showReadiness = summary !== null && summary.missing.length > 0 && blocked === null && !neverDrawn;
   // GCO-011 the Draw names now… row (board Exchange-Detail-obefore): while people can still be managed, which is exactly
   // when names can still be drawn (open or joining closed). WHY the sub: the board's line for an automatic draw, the
   // "Needs 3 people" line below three (Org-Draw-few, -fewtwo), and a pending line for "When I choose".
   const peopleTakingPart = peopleIn(exchange.takingPart, exchange.peopleCount);
-  const draw = exchange.canManagePeople
+  // WHY no draw row once the event date has passed with no draw (GCO-015 Edge 2): the way forward is a new event date, then the draw runs.
+  const draw = exchange.canManagePeople && !neverDrawn
     ? {
         sub:
           peopleTakingPart < 3
@@ -98,7 +108,7 @@ export function ExchangeJustStarted({ exchange, inviteUrl, timeZone, waitingName
         },
       }
     : null;
-  const showRequests = waitingNames.length > 0;
+  const showRequests = waitingNames.length > 0 && !neverDrawn;
   return (
     <div className="flex flex-col gap-32 md:max-w-reading-max">
       <ExchangeDetailHeader name={exchange.name} tint={exchange.tint}>
@@ -108,6 +118,9 @@ export function ExchangeJustStarted({ exchange, inviteUrl, timeZone, waitingName
           {copy.spends(budgetLabel(exchange.budget))}
         </p>
       </ExchangeDetailHeader>
+
+      {/* GCO-015 Edge 2: what needs the organiser now comes first. */}
+      {neverDrawn ? <NeverDrawnBlock exchangeId={exchange.id} /> : null}
 
       {/* WHY first (owner Q17): a person waiting is the thing that needs the organiser now, ahead of the invite
           link or the closed card. Readiness sits beside it on desktop (board Exchange-Detail-obefore-d). */}
@@ -141,20 +154,22 @@ export function ExchangeJustStarted({ exchange, inviteUrl, timeZone, waitingName
 
       {inviteUrl ? (
         <InviteSection exchangeName={exchange.name} lastJoinDay={lastJoinDay(exchange, timeZone)} inviteUrl={inviteUrl} />
-      ) : !exchange.isOpen && !blocked ? (
+      ) : !exchange.isOpen && !blocked && !neverDrawn ? (
         // WHY lowest priority (owner, 2026-11-14): this card shows only when no other card applies. Slice 10's
         // draw and readiness cards take this slot first; add them above this branch.
         <JoiningClosedCard exchangeId={exchange.id} />
       ) : null}
 
-      <section aria-labelledby="next-heading" className="flex flex-col gap-20 rounded-2xl bg-surface-subtle p-24">
-        <h2 id="next-heading" className="text-heading-4">
-          {copy.nextTitle}
-        </h2>
-        <Timeline steps={timelineSteps(exchange, timeZone, blocked !== null)} />
-        {/* WHY the zone at join-by: the gift day has no time, so join-by and draw are the only times shown. */}
-        <p className="text-body-sm-regular text-text-muted">{copy.zoneLine(zoneShortName(new Date(exchange.joinByAt), timeZone))}</p>
-      </section>
+      {neverDrawn ? null : (
+        <section aria-labelledby="next-heading" className="flex flex-col gap-20 rounded-2xl bg-surface-subtle p-24">
+          <h2 id="next-heading" className="text-heading-4">
+            {copy.nextTitle}
+          </h2>
+          <Timeline steps={timelineSteps(exchange, timeZone, blocked !== null)} />
+          {/* WHY the zone at join-by: the gift day has no time, so join-by and draw are the only times shown. */}
+          <p className="text-body-sm-regular text-text-muted">{copy.zoneLine(zoneShortName(new Date(exchange.joinByAt), timeZone))}</p>
+        </section>
+      )}
 
       {exchange.myList ? (
         <YourPart mode="organiser" exchangeId={exchange.id} list={exchange.myList} drawDay={drawDay} />
@@ -185,6 +200,9 @@ export function ExchangeJustStarted({ exchange, inviteUrl, timeZone, waitingName
         exclusions={exclusions}
         draw={draw}
         editHref={`/exchanges/${exchange.id}/edit`}
+        handOverCandidates={handOverCandidates}
+        takingPart={exchange.takingPart}
+        cancel={{ drawn: false, alone }}
       />
     </div>
   );

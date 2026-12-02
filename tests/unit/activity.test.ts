@@ -63,6 +63,13 @@ describe("parseActivityRows (GC-006 S09)", () => {
     expect(parseActivityRows([raw({ kind, subject_name: "Tolu Bello" })])).toBeNull();
   });
 
+  it("reads became_organiser with no subject and organiser_changed with the new organiser's name (GCO-014)", () => {
+    expect(parseActivityRows([raw({ kind: "became_organiser", subject_name: null })])?.[0]?.subjectName).toBe("");
+    expect(parseActivityRows([raw({ kind: "organiser_changed", subject_name: "Tolu Bello" })])?.[0]?.subjectName).toBe("Tolu Bello");
+    expect(parseActivityRows([raw({ kind: "became_organiser", subject_name: "Tolu Bello" })])).toBeNull();
+    expect(parseActivityRows([raw({ kind: "organiser_changed", subject_name: null })])).toBeNull();
+  });
+
   it("accepts an empty list", () => {
     expect(parseActivityRows([])).toEqual([]);
   });
@@ -190,6 +197,15 @@ describe("toActivityItem (GC-006 S09)", () => {
     expect(done.title).toBe("Family Christmas 2026 is complete.");
     expect(done.sub).toBe("6:40 pm");
     for (const item of [reminder, event, done]) expect(item.href).toBe(`/exchanges/${EX}`);
+  });
+
+  it("words the two hand-over rows and links them to the exchange (pending copy)", () => {
+    const you = toActivityItem(row({ kind: "became_organiser", subjectName: "" }), now, "Africa/Lagos");
+    expect(you.title).toBe("You're now the organiser of Family Christmas 2026.");
+    const other = toActivityItem(row({ kind: "organiser_changed", subjectName: "Chidi Okeke" }), now, "Africa/Lagos");
+    expect(other.title).toBe("Chidi is now the organiser of Family Christmas 2026.");
+    expect(you.href).toBe(`/exchanges/${EX}`);
+    expect(other.href).toBe(`/exchanges/${EX}`);
   });
 
   it("sends the people events to the exchange page", () => {

@@ -14,6 +14,7 @@ import { RepairBlock } from "@/features/exchanges/components/RepairBlock";
 import { CHANGED_COPY } from "@/features/exchanges/repair-copy";
 import { LoadError } from "@/features/exchanges/components/LoadError";
 import { EXCHANGE_COPY } from "@/features/exchanges/copy";
+import { CANCELLED_COPY } from "@/features/exchanges/finish-copy";
 import { getExchangeStates, getRepairStatus, listMyExchanges } from "@/features/exchanges/queries";
 import type { ExchangeListItem, OrganiserRepairStatus } from "@/features/exchanges/types";
 import type { MyPendingRequest } from "@/features/participants/types";
@@ -93,9 +94,12 @@ function ExchangesLoading() {
 // there are no readiness counts (slice 8), so an organiser's row says how many people are in.
 function rowSub(item: ExchangeListItem, timeZone: string, state: string | undefined): string {
   const copy = EXCHANGE_COPY.list;
-  // Board Exchanges-past (slice 12, GCO-015): an exchange that closed by itself or was completed. WHY no cancelled variant: cancelling
-  // arrives in slice 15, so every past row is a complete one today.
-  if (item.isPast) return copy.rowComplete(formatYmdDayYear(item.giftDay) ?? "");
+  // Board Exchanges-past (slice 12, GCO-015): an exchange that closed by itself or was completed. Slice 15 (GCO-013, Q5): a cancelled one says who
+  // cancelled it. WHY not the board's reason sentence: no reason is stored.
+  if (item.isPast) {
+    if (item.cancelled) return item.cancelledByFirst ? CANCELLED_COPY.pastRow(item.cancelledByFirst) : CANCELLED_COPY.pastRowUnknown;
+    return copy.rowComplete(formatYmdDayYear(item.giftDay) ?? "");
+  }
   // Board Exchanges-active: "Names are drawn. Gifts on Sat 19 Dec." once names are drawn.
   if (state === "drawn") return DRAW_COPY.rowDrawn(formatYmdDay(item.giftDay) ?? "");
   // WHY no day once the automatic draw's moment has passed (Q6, slice 12): it would name a day behind us, and a member must not
