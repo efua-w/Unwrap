@@ -92,8 +92,11 @@ export function OrganiserTools({ exchangeId, exchangeName, lastJoinDay, inviteUr
           />
         ) : null}
       </ul>
-      {/* GCO-013: Cancel is a button below the list, not a row in it (boards Exchange-Detail-obefore, -odrawn, -ojust, -ofailed, -ocomplete). */}
-      <div className="flex">
+      {/* GCO-013: Cancel is a button below the list, not a row in it (boards Exchange-Detail-obefore, -odrawn, -ojust, -ofailed, -ocomplete).
+          WHY -mx-24: the destructive-text variant carries the shared pill's horizontal padding, which indented the label past the
+          content edge at every width (owner, 2026-12-02). The negative margin pulls the label flush while the padding keeps the full
+          touch target and the hover area intact. */}
+      <div className="flex -mx-24">
         <Button variant="destructive-text" onClick={() => setCancelOpen(true)}>
           {CANCEL_COPY.action}
         </Button>
