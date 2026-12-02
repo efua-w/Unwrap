@@ -28,7 +28,10 @@ export function parseRepairStatus(raw: unknown): OrganiserRepairStatus | null {
   if (typeof gift_day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(gift_day)) return null;
   if (reopened_until !== null && (typeof reopened_until !== "string" || Number.isNaN(Date.parse(reopened_until)))) return null;
   const leavers = names(raw.leaver_names);
-  const remaining = names(raw.remaining_names);
+  // WHY remaining_names may be SQL NULL and leaver_names never is: get_repair_status only populates remaining_names for
+  // "only_two"/"reopened" (owner Q5); every other kind leaves the column unset. Treat that absence as no names, not a
+  // malformed row, or rematch/redraw/assign would always refuse to parse and the organiser would never see the repair.
+  const remaining = raw.remaining_names === null ? [] : names(raw.remaining_names);
   if (!leavers || !remaining) return null;
   return {
     kind: kind as RepairKind,
