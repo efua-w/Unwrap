@@ -285,3 +285,74 @@ export async function reopenJoining(exchangeId: unknown, joinByDate: unknown, ti
   revalidatePath("/", "layout");
   return { ok: true, told: row.told, until: at.toISOString() };
 }
+
+// Cancel, hand over and complete (GCO-013, GCO-014, GCO-015; slice 15). WHY ids only: the database reads the caller from the session,
+// locks the exchange and decides every rule (who may, which states). WHY the results are closed reasons and counts: no function returns a
+// giver, a receiver or an address, and a refusal never carries a database message. "ended" is the exchange being cancelled or complete
+// already (a second tap, or another device first), which the page shows after a refresh.
+export type CancelResult = { ok: true; told: number } | { ok: false; reason: "signed-out" | "ended" | "failed" };
+
+export async function cancelExchange(exchangeId: unknown): Promise<CancelResult> {
+  if (typeof exchangeId !== "string" || !isUuid(exchangeId)) return { ok: false, reason: "failed" };
+  const supabase = await organiserSession();
+  if (!supabase) return { ok: false, reason: "signed-out" };
+  const { data, error } = await supabase.rpc("cancel_exchange", { p_exchange: exchangeId });
+  if (error) {
+    if (error.code === SIGNED_OUT) return { ok: false, reason: "signed-out" };
+    if (error.code === NOT_FOUND || (error.code === INVALID_PARAMETER && repairHint(error.hint) === "ended")) return { ok: false, reason: "ended" };
+    return { ok: false, reason: "failed" };
+  }
+  const row = data?.[0];
+  if (!row || typeof row.told !== "number") return { ok: false, reason: "failed" };
+  revalidatePath("/", "layout");
+  return { ok: true, told: row.told };
+}
+
+export type HandOverResult =
+  | { ok: true; leftExchange: boolean }
+  | { ok: false; reason: "signed-out" | "ended" | "not_eligible" | "failed" };
+
+// `memberId` is the chosen person's membership row: a target only. WHY the caller is never sent: hand_over_organiser takes the organiser from
+// the session and refuses anyone else (P0002), so a forged id gives nothing.
+export async function handOverOrganiser(exchangeId: unknown, memberId: unknown): Promise<HandOverResult> {
+  if (typeof exchangeId !== "string" || !isUuid(exchangeId) || typeof memberId !== "string" || !isUuid(memberId)) {
+    return { ok: false, reason: "failed" };
+  }
+  const supabase = await organiserSession();
+  if (!supabase) return { ok: false, reason: "signed-out" };
+  const { data, error } = await supabase.rpc("hand_over_organiser", { p_exchange: exchangeId, p_member: memberId });
+  if (error) {
+    if (error.code === SIGNED_OUT) return { ok: false, reason: "signed-out" };
+    if (error.code === NOT_FOUND) return { ok: false, reason: "ended" };
+    if (error.code === INVALID_PARAMETER) {
+      if (error.hint === "not_eligible") return { ok: false, reason: "not_eligible" };
+      if (repairHint(error.hint) === "ended") return { ok: false, reason: "ended" };
+    }
+    return { ok: false, reason: "failed" };
+  }
+  const row = data?.[0];
+  if (!row || typeof row.left_exchange !== "boolean") return { ok: false, reason: "failed" };
+  revalidatePath("/", "layout");
+  return { ok: true, leftExchange: row.left_exchange };
+}
+
+export type CompleteResult = { ok: true } | { ok: false; reason: "signed-out" | "not_passed" | "ended" | "failed" };
+
+export async function completeExchange(exchangeId: unknown): Promise<CompleteResult> {
+  if (typeof exchangeId !== "string" || !isUuid(exchangeId)) return { ok: false, reason: "failed" };
+  const supabase = await organiserSession();
+  if (!supabase) return { ok: false, reason: "signed-out" };
+  const { error } = await supabase.rpc("complete_exchange", { p_exchange: exchangeId });
+  if (error) {
+    if (error.code === SIGNED_OUT) return { ok: false, reason: "signed-out" };
+    if (error.code === NOT_FOUND) return { ok: false, reason: "ended" };
+    if (error.code === INVALID_PARAMETER) {
+      if (error.hint === "not_passed") return { ok: false, reason: "not_passed" };
+      // WHY not_drawn reads "ended": a never-drawn exchange has no Mark as complete (it has Set a new event date), so the page is out of date.
+      if (error.hint === "not_drawn" || repairHint(error.hint) === "ended") return { ok: false, reason: "ended" };
+    }
+    return { ok: false, reason: "failed" };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

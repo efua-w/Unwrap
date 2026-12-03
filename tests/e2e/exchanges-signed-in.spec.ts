@@ -325,10 +325,11 @@ for (const { name: width, viewport } of VIEWPORTS) {
         await expect(page.getByText(`You'll find out on ${formatDay(new Date(`${JOIN}T17:00:00Z`), ZONE)}.`)).toBeVisible();
         await expect(page.getByText("Only you so far. People show here as they join.")).toBeVisible();
         await expect(page.getByRole("heading", { name: "Organiser tools" })).toBeVisible();
-        // Owner decision 5: nothing whose feature is not built yet.
-        for (const hidden of ["Invite by email", "Add your wishlist", "Cancel exchange…", "Edit details"]) {
+        // Owner decision 5: nothing whose feature is not built yet. Slice 15 builds Cancel exchange…, which is now offered below the tools.
+        for (const hidden of ["Invite by email", "Add your wishlist", "Edit details"]) {
           await expect(page.getByText(hidden)).toHaveCount(0);
         }
+        await expect(page.getByRole("button", { name: "Cancel exchange…" })).toBeVisible();
         // Slice 10 (GCO-011): the Draw names now… row is built. Alone, it says how many more people are needed.
         await expect(page.getByRole("button", { name: /Draw names now/ })).toContainText("Needs 3 people. 2 more to go.");
         await expectNoAxeViolations(page);

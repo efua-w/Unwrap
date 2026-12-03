@@ -63,6 +63,11 @@ describe("parseRepairStatus (GC-017, GCO-011)", () => {
     expect(parseRepairStatus(null)).toBeNull();
     expect(parseRepairStatus([rawStatus])).toBeNull();
   });
+
+  it("reads a null remaining_names as none listed, as the database sends it for rematch, redraw and assign", () => {
+    expect(parseRepairStatus({ ...rawStatus, kind: "redraw", remaining_names: null })).toEqual(status({ kind: "redraw", remainingNames: [] }));
+    expect(parseRepairStatus({ ...rawStatus, remaining_names: "Ada" })).toBeNull();
+  });
 });
 
 describe("repair wording (boards Org-Repair-*, Org-Reopen-block)", () => {
@@ -115,7 +120,7 @@ describe("repair wording (boards Org-Repair-*, Org-Reopen-block)", () => {
     expect(repairAction("reopened")).toBeNull();
   });
 
-  it("offers no Cancel exchange line anywhere (owner Q4, Q13) except the board's body sentence", () => {
+  it("keeps the Cancel buttons out of the repair copy: they live in finish-copy (slice 15), and only the only-2-left body mentions cancelling", () => {
     const everything = JSON.stringify([LEAVE_COPY, REPAIR_COPY, REOPEN_COPY, CHANGED_COPY, REMOVE_AFTER_COPY.body("A", null)]);
     expect(everything).not.toMatch(/Cancel exchange/i);
   });

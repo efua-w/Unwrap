@@ -26,6 +26,16 @@ function str(value: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
 
+function count(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+function parseNextStep(raw: unknown): DueRow["nextStep"] {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  return { drawn: r.drawn === true, drawAt: str(r.draw_at), wishlistsIn: count(r.wishlists_in), wishlistsOf: count(r.wishlists_of) };
+}
+
 // WHY a parse and not a cast: the row comes over the network. Anything unexpected becomes a failed row with a
 // code, not a thrown error that would stop the rest of the batch.
 export function parseDueRow(raw: unknown): { id: string; row: DueRow | null; code: string } {
@@ -67,6 +77,8 @@ export function parseDueRow(raw: unknown): { id: string; row: DueRow | null; cod
       // E19 and E16 only (slice 14): the reader's own "person changed" flag and the repair kind. Never who.
       personChanged: typeof r.person_changed === "boolean" ? r.person_changed : null,
       repairKind: str(r.repair_kind),
+      // E14 only (slice 15): the "What's next" facts. A moment and two counts, never a name.
+      nextStep: parseNextStep(r.next_step),
     },
   };
 }

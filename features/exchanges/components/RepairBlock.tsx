@@ -8,6 +8,7 @@ import { formatYmdDay } from "@/lib/dates/format";
 import { otherNames, repairAction, repairBody, repairHeadline } from "../repair";
 import { REPAIR_COPY } from "../repair-copy";
 import type { OrganiserRepairStatus } from "../types";
+import { CancelExchangeSheet } from "./CancelExchangeSheet";
 import { RepairConfirmSheet } from "./RepairConfirmSheet";
 import { ReopenJoiningSheet } from "./ReopenJoiningSheet";
 
@@ -30,6 +31,7 @@ type Props = {
 // names. "reopened" has no block (only the banner on the page), so it renders nothing.
 export function RepairBlock({ exchangeId, exchangeName, status, viewerName, takingPart, timeZone, exchange }: Props) {
   const [open, setOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const title = repairHeadline(status, viewerName, takingPart);
   const body = repairBody(status, formatYmdDay(status.giftDay) ?? "");
   const action = repairAction(status.kind);
@@ -61,15 +63,30 @@ export function RepairBlock({ exchangeId, exchangeName, status, viewerName, taki
         }
       />
       {status.kind === "only_two" ? (
-        <ReopenJoiningSheet
-          open={open}
-          onClose={() => setOpen(false)}
-          exchangeId={exchangeId}
-          giftDay={status.giftDay}
-          otherNames={otherNames(status.remainingNames, viewerName, takingPart)}
-          takingPart={takingPart}
-          timeZone={timeZone}
-        />
+        <>
+          <ReopenJoiningSheet
+            open={open}
+            onClose={() => setOpen(false)}
+            exchangeId={exchangeId}
+            giftDay={status.giftDay}
+            otherNames={otherNames(status.remainingNames, viewerName, takingPart)}
+            takingPart={takingPart}
+            timeZone={timeZone}
+            onCancelInstead={() => {
+              setOpen(false);
+              setCancelOpen(true);
+            }}
+          />
+          {/* WHY drawn and not alone, and no hand-over alternative: only 2 left means names were drawn and someone else is in; the picker needs the candidates, which this card does not carry. */}
+          <CancelExchangeSheet
+            open={cancelOpen}
+            onClose={() => setCancelOpen(false)}
+            exchangeId={exchangeId}
+            exchangeName={exchangeName}
+            drawn
+            alone={false}
+          />
+        </>
       ) : (
         <RepairConfirmSheet
           open={open}

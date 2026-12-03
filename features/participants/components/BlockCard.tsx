@@ -9,7 +9,8 @@ type Props = {
   title: string;
   /** The face row between headline and body (readiness only). */
   faces?: ReactNode;
-  body: string;
+  /** Left out when the headline says it all (the never-drawn card). */
+  body?: string;
   /** One button or link, at its natural width. */
   action: ReactNode;
 };
@@ -27,7 +28,7 @@ export function BlockCard({ headingId, header, meta, title, faces, body, action 
           {title}
         </h2>
         {faces}
-        <p className="break-words text-body-sm-regular text-text-secondary md:text-body-base-regular">{body}</p>
+        {body ? <p className="break-words text-body-sm-regular text-text-secondary md:text-body-base-regular">{body}</p> : null}
       </div>
       <div>{action}</div>
     </section>

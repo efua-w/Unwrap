@@ -209,10 +209,13 @@ select ok(
 -- WHY three more (slice 14, owner decision 2026-11-30, Q7 approved): names_drawn_again, person_changed and
 -- joining_reopened, each with no subject — GC-017/GCO-007/GCO-011/GCO-012 leaving, blind repairs and reopened
 -- joining never name a pair, so none of these three carries one either.
+-- WHY two more (slice 15, owner decision Q6 2026-12-02): became_organiser (read by the new organiser, no subject) and
+-- organiser_changed (read by everyone else, subject = the new organiser, the only kind besides the two people kinds that has
+-- one; the check constraint is replaced in the hand-over migration and test 480 proves it). Neither names a pair.
 select is(
   (select string_agg(enumlabel, ',' order by enumsortorder) from pg_enum where enumtypid = 'public.activity_kind'::regtype),
-  'member_joined,join_requested,names_drawn,join_by_reminder,event_reminder,exchange_completed,details_changed,names_drawn_again,person_changed,joining_reopened',
-  'the only event kinds are member_joined, join_requested, names_drawn, join_by_reminder, event_reminder, exchange_completed, details_changed, names_drawn_again, person_changed and joining_reopened');
+  'member_joined,join_requested,names_drawn,join_by_reminder,event_reminder,exchange_completed,details_changed,names_drawn_again,person_changed,joining_reopened,became_organiser,organiser_changed',
+  'the only event kinds are member_joined, join_requested, names_drawn, join_by_reminder, event_reminder, exchange_completed, details_changed, names_drawn_again, person_changed, joining_reopened, became_organiser and organiser_changed');
 
 -- 5-6. RLS is on and nobody has a grant, so a direct read or write is refused outright (AC-18, AC-19).
 select ok(

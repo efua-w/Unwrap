@@ -32,6 +32,10 @@ export type ExchangeListItem = Schedule & {
   joinedAt: string;
   /** Cancelled or completed: moves to the Past tab. */
   isPast: boolean;
+  /** Cancelled (a Past row that reads "Cancelled by {First}." instead of "Complete."). */
+  cancelled: boolean;
+  /** First name of the organiser who cancelled it (GCO-013, Q5). Null unless cancelled. */
+  cancelledByFirst: string | null;
 };
 
 // One person in the People section: a first-person-safe name and two flags. WHY no id, email or list
@@ -55,7 +59,7 @@ export type OrganiserExchange = Schedule & {
   createdAt: string;
   /** Calculated status (open, joining_closed, ...). Only "open" has a link worth sharing. */
   isOpen: boolean;
-  /** The calculated status (cancelled never reaches here: it is "not available"). Exclusions follows it (GCO-009). */
+  /** The calculated status (cancelled never reaches here: the page shows the cancelled state instead). Exclusions follows it (GCO-009). */
   state: Database["public"]["Enums"]["exchange_status"];
   /** Open or joining closed: the only states where people can still be approved or removed (GCO-007). */
   canManagePeople: boolean;
@@ -96,8 +100,8 @@ export type MemberExchange = Schedule & {
   organiserName: string;
   people: PersonLine[];
   myList: OwnListSummary;
-  /** Before the draw (open, joining_closed) or after it (drawn). */
-  state: "open" | "joining_closed" | "drawn";
+  /** Before the draw (open, joining_closed), after it (drawn), past the gift day (event_passed) or closed (complete). */
+  state: "open" | "joining_closed" | "drawn" | "event_passed" | "complete";
   /** The new join-by while joining is reopened after the draw (GCO-007), else null. In the future only. */
   reopenedUntil: string | null;
 };
@@ -126,3 +130,13 @@ export type OrganiserRepairStatus = {
   /** Display names of everyone taking part now. Only for only_two and reopened: "Only {you} and {name} are left". */
   remainingNames: string[];
 };
+
+/**
+ * One person the organiser may hand organising to (GCO-014, slice 15). WHY no email field (owner C1, CLAUDE.md): addresses show on
+ * Participants only, so the picker cannot be handed one. `memberId` is the membership row, a target only: the database decides who
+ * may act.
+ */
+export type HandOverCandidate = { memberId: string; name: string };
+
+/** What a person sees opening a cancelled exchange (GCO-013, Q12). No id, no email, no pair. */
+export type CancelledExchangeView = { exchangeName: string; cancelledByFirst: string };

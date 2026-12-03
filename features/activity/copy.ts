@@ -25,6 +25,9 @@ export const ACTIVITY_COPY = {
   drawnAgain: (exchange: string) => `Names are drawn again for ${exchange}.`,
   personChanged: (exchange: string) => `Your person has changed in ${exchange}.`,
   joiningReopened: (exchange: string) => `Joining is open again for ${exchange}.`,
+  // pending (docs/copy-pending.md, slice 15, GCO-014): the board names a "{name} is now the organiser" row but gives no wording for it.
+  becameOrganiser: (exchange: string) => `You're now the organiser of ${exchange}.`,
+  organiserChanged: (name: string, exchange: string) => `${name} is now the organiser of ${exchange}.`,
   chooseEmails: "Choose which emails you get",
   older: "Load older activity",
   olderBusy: "Loading older activity",

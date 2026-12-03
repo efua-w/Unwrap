@@ -94,6 +94,12 @@ Deno.serve(async (request) => {
             const name = leaver ? await restFirst("profiles", `id=eq.${encodeURIComponent(leaver)}&select=display_name`) : null;
             return { ...r, other_name: typeof name?.display_name === "string" ? name.display_name : null };
           }
+          // Slice 15 (GCO-014): E14's "What's next" facts were put in the payload when the hand-over happened. WHY best effort:
+          // a miss only leaves the row out; the email still sends.
+          if (r.template === "E14") {
+            const payload = (await rpc("get_outbox_payload", { p_id: r.id }).catch(() => null)) as Record<string, unknown> | null;
+            return { ...r, next_step: payload?.next_step ?? null };
+          }
           if (r.template === "E22" && typeof r.exchange_id === "string") {
             const x = await restFirst("exchanges", `id=eq.${encodeURIComponent(r.exchange_id)}&select=budget_preset,gift_day`);
             return { ...r, budget_preset: x?.budget_preset ?? null, gift_day: x?.gift_day ?? null };

@@ -85,7 +85,7 @@ for (const { name: width, viewport } of VIEWPORTS) {
         }
       });
 
-      test("the organiser is never offered Leave, and no Cancel exchange control is on the page", async ({ browser }) => {
+      test("the organiser is never offered Leave (slice 15: Cancel exchange… is offered instead)", async ({ browser }) => {
         test.setTimeout(90_000);
         const ngozi = await seed.newPerson("Ngozi");
         const exchange = await seedExchange(ngozi, "Organiser stays");
@@ -93,7 +93,7 @@ for (const { name: width, viewport } of VIEWPORTS) {
         try {
           await expect(host.page.getByRole("heading", { name: "Organiser stays" })).toBeVisible();
           await expect(host.page.getByRole("button", { name: "Leave exchange…" })).toHaveCount(0);
-          await expect(host.page.getByText(/Cancel exchange/)).toHaveCount(0);
+          await expect(host.page.getByRole("button", { name: "Cancel exchange…" })).toBeVisible();
         } finally {
           await host.context.close();
         }
@@ -151,7 +151,6 @@ for (const { name: width, viewport } of VIEWPORTS) {
             // The organiser is told who left, never who gives to whom: no other first name sits beside "left".
             expect(html).not.toMatch(new RegExp(`${first}[^<]{0,40}(was buying|drew|gives)`));
           }
-          await expect(host.page.getByText(/Cancel exchange/)).toHaveCount(0);
 
           const fix = host.page.getByRole("button", { name: "Fix the pairs…" });
           const redraw = host.page.getByRole("button", { name: "Draw all names again…" });

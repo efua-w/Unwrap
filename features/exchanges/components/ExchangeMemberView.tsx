@@ -11,6 +11,7 @@ import { firstName, JOIN_COPY } from "@/features/joining/copy";
 import { formatDay, formatDayTime, formatTime, formatYmdDay, zoneShortName } from "@/lib/dates/format";
 import { budgetLabel } from "@/lib/money/budget";
 import { EXCHANGE_COPY } from "../copy";
+import { NEVER_DRAWN_COPY } from "../finish-copy";
 import type { MemberExchange } from "../types";
 import { ExchangeDetailHeader } from "./ExchangeDetailHeader";
 import { LeaveSheet } from "./LeaveSheet";
@@ -36,7 +37,9 @@ export function ExchangeMemberView({ exchange, timeZone }: Props) {
   // told that or why (the reason is organiser-only). This reads only the public state and mode, so it says nothing about a
   // failure: it is the same for a draw that is blocked and one that has not run yet. No board shows this view; the sentence
   // is simply left out (docs/copy-pending.md).
-  const datePassed = drawDatePassed(exchange.state, exchange.drawMode);
+  // WHY also event_passed (GCO-015 Edge 2): this view only gets a passed exchange when names were never drawn, so nothing about a draw date is true.
+  const waitingForDates = exchange.state === "event_passed";
+  const datePassed = drawDatePassed(exchange.state, exchange.drawMode) || waitingForDates;
   const drawDay = !manual && drawAt && !datePassed ? formatDay(drawAt, timeZone) : null;
   const hasList = exchange.myList.source !== "none";
 
@@ -71,7 +74,9 @@ export function ExchangeMemberView({ exchange, timeZone }: Props) {
       {hasList ? <CardReset cardKey={key} /> : null}
       <div className="flex flex-col gap-32 md:max-w-reading-max">
         <ExchangeDetailHeader name={exchange.name} tint={exchange.tint}>
-          {datePassed ? null : (
+          {waitingForDates ? (
+            <p className="text-body-base-regular text-text-default">{NEVER_DRAWN_COPY.member(organiserFirst)}</p>
+          ) : datePassed ? null : (
             <p className="text-body-base-regular text-text-default">
               {drawDay ? copy.namesDrawnOn(drawDay) : copy.namesDrawnWhenReady(organiserFirst)}
             </p>

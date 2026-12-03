@@ -252,6 +252,12 @@ otp_expiry = 600
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
+# WHY: use {{ .Token }} so the local stack sends a 6-digit OTP code instead of a magic link,
+# matching the verify page and the app's email-code flow (GC-003, GC-004).
+[auth.email.template.magic_link]
+subject = "Your Unwrap sign-in code"
+content_path = "./supabase/templates/magic_link.html"
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true

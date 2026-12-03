@@ -437,9 +437,9 @@ describe("E15, E23 and E24 (slice 12; boards Email-E15, -E23, -E24)", () => {
   });
 
   it("the codes match the database check on email_outbox.template", () => {
-    // WHY the later migration (slice 14): leave_and_repairs drops and recreates the constraint to add E16 and E22.
+    // WHY the later migration (slice 15): hand_over drops and recreates the constraint to add E14 (after E13 in cancel_exchange).
     // The last file that defines the constraint is the source of truth.
-    const sql = readFileSync("supabase/migrations/20261130204551_leave_and_repairs.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/20261202080454_hand_over.sql", "utf8");
     const check = /check \(template in \(([^)]*)\)\)/.exec(sql)?.[1] ?? "";
     const codes = [...check.matchAll(/'(E\d+)'/g)].map((m) => m[1]).sort();
     expect(codes).toEqual([...EMAIL_TEMPLATES].sort());
@@ -654,5 +654,78 @@ describe("E16, E22 and the E19 changed line (GC-017, GCO-012, slice 14; boards E
     expect(parseDueRow({ ...row, person_changed: "yes" }).row?.personChanged).toBeNull();
     expect(parseDueRow({ ...row, template: "E16", repair_kind: "redraw" }).row?.repairKind).toBe("redraw");
     expect(parseDueRow({ ...row, template: "E16" }).row?.repairKind).toBeNull();
+  });
+});
+
+describe("E13, E14 and the E15 cancel line (GCO-013, GCO-014, slice 15; boards Email-E13, Email-E14, Email-E15)", () => {
+  const readable = (html: string) => html.replace(/&#39;/g, "'");
+  const STEP = { drawn: false, drawAt: JOIN_BY, wishlistsIn: 3, wishlistsOf: 5 };
+
+  it("E13 is the board's email: no button, no settings link, names the organiser only", () => {
+    const { subject, preview, html, text } = renderEmail(input("E13"), BASE);
+    expect(subject).toBe("Family Christmas 2026 has been cancelled");
+    expect(preview).toBe("Your wishlist is still yours to use.");
+    for (const out of [readable(html), text]) {
+      expect(out).toContain("Family Christmas 2026 is cancelled");
+      expect(out).toContain("Hi Tolu,");
+      expect(out).toContain("Chidi has cancelled Family Christmas 2026.");
+      expect(out).toContain("There's nothing you need to do, and you won't get any more emails about it. Your wishlist is still yours to use.");
+      expect(out).toContain("All the best,");
+      expect(out).toContain("You're getting this because you were in Family Christmas 2026.");
+    }
+    expect(html).not.toContain("<a ");
+    expect(html + text).not.toMatch(/notifications|unsubscribe|Manage email settings|Button not working/i);
+  });
+
+  it("E13 reads well when the organiser's name is missing", () => {
+    expect(readable(renderEmail(input("E13", { otherName: null }), BASE).html)).toContain("The organiser has cancelled Family Christmas 2026.");
+  });
+
+  it("E14 is the board's email to the new organiser, with the draw moment in their zone and the counts", () => {
+    const { subject, preview, html, text } = renderEmail(input("E14", { nextStep: STEP }), BASE);
+    expect(subject).toBe("You're now the organiser of Family Christmas 2026");
+    expect(preview).toBe("You can invite people, edit dates and draw names.");
+    for (const out of [readable(html), text]) {
+      expect(out).toContain("You're the organiser now");
+      expect(out).toContain("Hi Tolu,");
+      expect(out).toContain("Chidi has made you the organiser of Family Christmas 2026.");
+      expect(out).toContain("You can now invite people, approve requests, edit the dates and draw names. You still can't see who got whom. Nobody can.");
+      expect(out).toContain("What's next");
+      expect(out).toContain("Names are drawn on Fri 27 Nov at 6:00 pm WAT. 3 of 5 wishlists are in.");
+      expect(out).toContain("Rather not organise it? You can hand it to someone else who's taking part, from the exchange page.");
+      expect(out).toContain("Happy gifting,");
+      expect(out).toContain("You're getting this because you're now organising Family Christmas 2026.");
+    }
+    expect(html).toContain("View exchange");
+    expect(html).toContain(`href="${exchangeLink(BASE, EX)}"`);
+    expect(html).not.toContain(`${BASE}/profile/notifications`);
+    expect(readable(renderEmail(input("E14", { nextStep: STEP, toTimezone: "Europe/London" }), BASE).html)).toContain("Fri 27 Nov at 5:00 pm GMT");
+  });
+
+  it.each([
+    ["no facts", null],
+    ["no draw moment (organiser chooses)", { ...STEP, drawAt: null }],
+    ["names already drawn", { ...STEP, drawn: true }],
+  ] as const)("E14 leaves the What's next row out for %s", (_name, nextStep) => {
+    const { html, text } = renderEmail(input("E14", { nextStep }), BASE);
+    expect(html + text).not.toContain("What's next");
+    expect(html + text).not.toContain("wishlists are in");
+  });
+
+  it("E15 restores only the cancel clause, with no retry promise (owner OC-6)", () => {
+    expect(readable(renderEmail(input("E15"), BASE).html)).toContain("Open the exchange to see where things stand, or cancel the exchange.");
+    expect(readable(renderEmail(input("E15", { peopleCount: 3 }), BASE).html)).toContain(
+      "To fix it, remove a pair, then draw names yourself from the exchange page, or cancel the exchange.",
+    );
+    expect(renderEmail(input("E15"), BASE).html).not.toMatch(/try again|we'll try/i);
+  });
+
+  it("the sender reads E14's next_step strictly and anything else is null", () => {
+    const row = { id: "a", template: "E14", to_email: "tolu@example.com", to_name: "Tolu", to_timezone: "Africa/Lagos", exchange_id: EX, exchange_name: "Family Christmas 2026" };
+    expect(parseDueRow({ ...row, next_step: { drawn: false, draw_at: JOIN_BY, wishlists_in: 3, wishlists_of: 5 } }).row?.nextStep).toEqual(STEP);
+    expect(parseDueRow({ ...row, next_step: { wishlists_in: -1, wishlists_of: "5" } }).row?.nextStep).toEqual({ drawn: false, drawAt: null, wishlistsIn: null, wishlistsOf: null });
+    expect(parseDueRow({ ...row, next_step: "x" }).row?.nextStep).toBeNull();
+    expect(parseDueRow(row).row?.nextStep).toBeNull();
+    for (const template of ["E13", "E14"]) expect(parseDueRow({ ...row, template }).code).toBe("");
   });
 });

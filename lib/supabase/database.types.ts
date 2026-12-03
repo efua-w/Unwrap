@@ -315,6 +315,11 @@ isOneToOne: false
 "attach_wishlist":
 { Args: { "p_exchange": string,"p_wishlist": string }; Returns: undefined
                            },
+"cancel_exchange":
+{ Args: { "p_exchange": string }; Returns: {
+              "told": number
+            }[]
+                           },
 "check_exclusions":
 { Args: { "p_exchange": string,"p_first": (string)[],"p_second": (string)[] }; Returns: {
               "feasible": boolean,"people_count": number,"relax_first": string,"relax_second": string
@@ -324,6 +329,9 @@ isOneToOne: false
 { Args: { "p_limit"?: number }; Returns: {
               "attempts": number,"budget_preset": string,"draw_at": string,"draw_mode": string,"exchange_id": string,"exchange_name": string,"gift_day": string,"id": string,"invite_token": string,"join_by_at": string,"note": string,"other_name": string,"people_count": number,"revealed": boolean,"template": string,"to_email": string,"to_name": string,"to_timezone": string
             }[]
+                           },
+"complete_exchange":
+{ Args: { "p_exchange": string }; Returns: undefined
                            },
 "create_exchange":
 { Args: { "p_approval_required": boolean,"p_budget": Database["public"]['Enums']["exchange_budget_preset"],"p_draw_mode": Database["public"]['Enums']["exchange_draw_mode"],"p_draw_time": string,"p_gift_day": string,"p_join_by_date": string,"p_name": string,"p_note": string,"p_taking_part": boolean,"p_time_zone": string }; Returns: string
@@ -353,6 +361,11 @@ isOneToOne: false
               "people_changed": number
             }[]
                            },
+"get_cancelled_exchange":
+{ Args: { "p_exchange": string }; Returns: {
+              "cancelled_at": string,"cancelled_by_first": string,"exchange_name": string
+            }[]
+                           },
 "get_draw_blocked_reason":
 { Args: { "p_exchange": string }; Returns: {
               "reason": string
@@ -376,6 +389,11 @@ isOneToOne: false
               "created_at": string,"first_member_id": string,"first_name": string,"id": string,"second_member_id": string,"second_name": string
             }[]
                            },
+"get_hand_over_candidates":
+{ Args: { "p_exchange": string }; Returns: {
+              "display_name": string,"member_id": string
+            }[]
+                           },
 "get_invite_preview":
 { Args: { "p_token": string }; Returns: Json
                            },
@@ -395,6 +413,11 @@ isOneToOne: false
 "get_my_assignment":
 { Args: { "p_exchange": string }; Returns: {
               "assignment_id": string,"person_changed": boolean,"revealed": boolean,"waiting": boolean
+            }[]
+                           },
+"get_my_cancelled_exchanges":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "cancelled_by_first": string,"exchange_id": string
             }[]
                            },
 "get_my_exchange_list":
@@ -435,6 +458,11 @@ isOneToOne: false
 "give_them_someone":
 { Args: { "p_exchange": string,"p_ignore_exclusions"?: boolean }; Returns: {
               "people_changed": number
+            }[]
+                           },
+"hand_over_organiser":
+{ Args: { "p_exchange": string,"p_member": string }; Returns: {
+              "left_exchange": boolean
             }[]
                            },
 "has_deleted_wishlists":
@@ -526,7 +554,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "activity_kind": "member_joined"|"join_requested"|"names_drawn"|"join_by_reminder"|"event_reminder"|"exchange_completed"|"details_changed"|"names_drawn_again"|"person_changed"|"joining_reopened","exchange_budget_preset": "5k_10k"|"10k_20k"|"20k_50k"|"50k_plus","exchange_draw_mode": "at_join_by"|"organiser_chooses","exchange_member_state": "active"|"left"|"removed","exchange_status": "open"|"joining_closed"|"drawn"|"event_passed"|"complete"|"cancelled","exchange_tint": "clay"|"peach"|"sand"|"mint","join_request_status": "pending"|"approved"|"declined"|"closed","wishlist_item_priority": "most_wanted"|"nice_to_have","wishlist_kind": "personal"|"exchange_ideas","wishlist_visibility": "private"|"link"
+            "activity_kind": "member_joined"|"join_requested"|"names_drawn"|"join_by_reminder"|"event_reminder"|"exchange_completed"|"details_changed"|"names_drawn_again"|"person_changed"|"joining_reopened"|"became_organiser"|"organiser_changed","exchange_budget_preset": "5k_10k"|"10k_20k"|"20k_50k"|"50k_plus","exchange_draw_mode": "at_join_by"|"organiser_chooses","exchange_member_state": "active"|"left"|"removed","exchange_status": "open"|"joining_closed"|"drawn"|"event_passed"|"complete"|"cancelled","exchange_tint": "clay"|"peach"|"sand"|"mint","join_request_status": "pending"|"approved"|"declined"|"closed","wishlist_item_priority": "most_wanted"|"nice_to_have","wishlist_kind": "personal"|"exchange_ideas","wishlist_visibility": "private"|"link"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -642,7 +670,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "activity_kind": ["member_joined", "join_requested", "names_drawn", "join_by_reminder", "event_reminder", "exchange_completed", "details_changed", "names_drawn_again", "person_changed", "joining_reopened"],"exchange_budget_preset": ["5k_10k", "10k_20k", "20k_50k", "50k_plus"],"exchange_draw_mode": ["at_join_by", "organiser_chooses"],"exchange_member_state": ["active", "left", "removed"],"exchange_status": ["open", "joining_closed", "drawn", "event_passed", "complete", "cancelled"],"exchange_tint": ["clay", "peach", "sand", "mint"],"join_request_status": ["pending", "approved", "declined", "closed"],"wishlist_item_priority": ["most_wanted", "nice_to_have"],"wishlist_kind": ["personal", "exchange_ideas"],"wishlist_visibility": ["private", "link"]
+            "activity_kind": ["member_joined", "join_requested", "names_drawn", "join_by_reminder", "event_reminder", "exchange_completed", "details_changed", "names_drawn_again", "person_changed", "joining_reopened", "became_organiser", "organiser_changed"],"exchange_budget_preset": ["5k_10k", "10k_20k", "20k_50k", "50k_plus"],"exchange_draw_mode": ["at_join_by", "organiser_chooses"],"exchange_member_state": ["active", "left", "removed"],"exchange_status": ["open", "joining_closed", "drawn", "event_passed", "complete", "cancelled"],"exchange_tint": ["clay", "peach", "sand", "mint"],"join_request_status": ["pending", "approved", "declined", "closed"],"wishlist_item_priority": ["most_wanted", "nice_to_have"],"wishlist_kind": ["personal", "exchange_ideas"],"wishlist_visibility": ["private", "link"]
           }
         }
 } as const
