@@ -339,6 +339,9 @@ isOneToOne: false
 "decline_join_request":
 { Args: { "p_request": string }; Returns: undefined
                            },
+"delete_my_account":
+{ Args: { "p_handovers"?: Json }; Returns: undefined
+                           },
 "delete_wishlist":
 { Args: { "p_wishlist_id": string }; Returns: undefined
                            },
@@ -361,10 +364,21 @@ isOneToOne: false
               "people_changed": number
             }[]
                            },
+"get_account_deletion_preview":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "drawn": boolean,"exchange_id": string,"exchange_name": string,"has_candidates": boolean,"organiser_name": string,"you_organise": boolean
+            }[]
+                           },
 "get_cancelled_exchange":
 { Args: { "p_exchange": string }; Returns: {
               "cancelled_at": string,"cancelled_by_first": string,"exchange_name": string
             }[]
+                           },
+"get_data_export":
+{ Args: { "p_outbox": string }; Returns: Json
+                           },
+"get_data_export_allowance":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "get_draw_blocked_reason":
 { Args: { "p_exchange": string }; Returns: {
@@ -455,6 +469,11 @@ isOneToOne: false
 "get_unread_activity_count":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"get_wishlist_exchanges":
+{ Args: { "p_wishlist": string }; Returns: {
+              "exchange_name": string
+            }[]
+                           },
 "give_them_someone":
 { Args: { "p_exchange": string,"p_ignore_exclusions"?: boolean }; Returns: {
               "people_changed": number
@@ -516,6 +535,9 @@ isOneToOne: false
 { Args: { "p_exchange": string,"p_join_by": string }; Returns: {
               "told": number
             }[]
+                           },
+"request_data_export":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "request_to_join":
 { Args: { "p_token": string }; Returns: string
