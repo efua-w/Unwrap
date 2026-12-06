@@ -153,7 +153,7 @@ do $fx$ begin
   end if;
 end $fx$;
 
--- Personal lists, written as the migration role. Bola L1 (two items) and L2; Chi LC; Dayo LD; Eze LE and LE2.
+-- Personal lists, written as the migration role. Bola L1 (two items) and L2; Chi LC; Dayo LD; Eze LE (one item) and LE2.
 do $fx$
 declare
   v_l1 uuid;
@@ -162,7 +162,9 @@ begin
   insert into public.wishlists (owner_id, name) values
     (pg_temp.u(2), 'T360 L2'), (pg_temp.u(3), 'T360 LC'), (pg_temp.u(4), 'T360 LD'), (pg_temp.u(5), 'T360 LE'), (pg_temp.u(5), 'T360 LE2');
   insert into public.wishlist_items (wishlist_id, name, priority) values
-    (v_l1, 'T360 X', 'most_wanted'), (v_l1, 'T360 Y', 'nice_to_have');
+    (v_l1, 'T360 X', 'most_wanted'), (v_l1, 'T360 Y', 'nice_to_have'),
+    -- Slice 16 (M1 kept_lists): deleting an EMPTY attached list now detaches it, so the "kept" list of case 13 needs a live item to stay attached.
+    ((select w.id from public.wishlists w where w.name = 'T360 LE'), 'T360 Z', 'nice_to_have');
   if (select count(*) from public.wishlists where name like 'T360 L%') <> 6 then
     raise exception 'T360 fixture: six lists expected';
   end if;

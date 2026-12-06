@@ -202,7 +202,7 @@ do $fx$ begin
   perform pg_temp.ring(current_setting('test.j07')::uuid);
   update public.exchanges set cancelled_at = now() where id = current_setting('test.j06')::uuid;
   update public.exchanges set completed_at = now() - interval '1 hour' where id = current_setting('test.j08')::uuid;
-  update public.profiles set anonymised_at = now() where id = pg_temp.u(9);
+  update public.profiles set display_name = 'Former member', avatar_path = null, anonymised_at = now() where id = pg_temp.u(9);
   update public.user_settings set notify_join_by_reminder = false where user_id = pg_temp.u(5);
   -- Chi has a list attached in J01.
   insert into public.wishlists (owner_id, name) values (pg_temp.u(3), 'T390 Chi list');

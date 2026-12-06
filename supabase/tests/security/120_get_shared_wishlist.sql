@@ -93,7 +93,7 @@ end $fx$;
 insert into public.wishlists (owner_id, name, kind, visibility, exchange_id) values
   ('b0000000-0000-4000-8000-000000001201', 'T120 Ideas', 'exchange_ideas', 'private', 'e0000000-0000-4000-8000-000000001201');
 update public.wishlists set deleted_at = now() where name = 'T120 Deleted';
-update public.profiles set anonymised_at = now() where id = 'b0000000-0000-4000-8000-000000001203';
+update public.profiles set display_name = 'Former member', avatar_path = null, anonymised_at = now() where id = 'b0000000-0000-4000-8000-000000001203';
 
 -- Items on the Birthday list with explicit times, so the order is known: Kimono (newest), Hoops,
 -- Plant (oldest). A fourth, Removed, is soft-deleted and must never appear.

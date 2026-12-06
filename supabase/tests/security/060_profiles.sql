@@ -120,11 +120,11 @@ select is(pg_temp.try_as('b0000000-0000-4000-8000-000000000001',
 select ok((select updated_at > created_at from public.profiles where id = 'b0000000-0000-4000-8000-000000000001'),
   'updated_at changes when a profile is updated');
 
--- 22. A profile outlives its auth user: deleting the user is refused while the profile exists,
--- so account deletion has to anonymise the profile first (GC-028, plan §5 "anonymised_at").
+-- 22. A login with a live (not anonymised) profile cannot be deleted. Slice 16 replaced the foreign key with a guard trigger (505 covers it);
+-- the refusal is the same 23503, so account deletion still has to anonymise the profile first (GC-028).
 select throws_ok(
   $$delete from auth.users where id = 'b0000000-0000-4000-8000-000000000001'$$,
-  '23503', null, 'profiles.id references auth.users without a cascade');
+  '23503', null, 'a login whose profile is not anonymised cannot be deleted (guard trigger, formerly the foreign key)');
 
 select * from finish();
 rollback;

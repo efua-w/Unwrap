@@ -305,7 +305,7 @@ select ok((select not (notify_names_drawn or notify_someone_joins or notify_join
 
 -- 24-25. An anonymised recipient is skipped (GC-028).
 do $fx$ begin
-  update public.profiles set anonymised_at = now() where id = pg_temp.u(6);
+  update public.profiles set display_name = 'Former member', avatar_path = null, anonymised_at = now() where id = pg_temp.u(6);
 end $fx$;
 select is(pg_temp.try_as(pg_temp.u(1), format('select public.approve_join_request(%L)',
   (select id from public.join_requests where user_id = pg_temp.u(6) and exchange_id = current_setting('test.ex_p')::uuid))),

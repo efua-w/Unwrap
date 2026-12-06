@@ -234,7 +234,7 @@ do $fx$ begin
   update public.user_settings
      set notify_names_drawn = false, notify_someone_joins = false, notify_join_by_reminder = false, notify_event_reminder = false
    where user_id = pg_temp.u(5);
-  update public.profiles set anonymised_at = now() where id = pg_temp.u(37);
+  update public.profiles set display_name = 'Former member', avatar_path = null, anonymised_at = now() where id = pg_temp.u(37);
   perform set_config('test.events0', (select count(*)::text from public.activity_events), true);
 end $fx$;
 
