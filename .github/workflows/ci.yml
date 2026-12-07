@@ -52,9 +52,18 @@ jobs:
       # server they start (Sign up's server-only account check). It is given to these steps only, as
       # a secret, never as a NEXT_PUBLIC_ value. When it is missing (a fork PR, or not set yet) the
       # signed-in specs skip with a reason and the rest of the suite still runs.
+      #
+      # STOPGAP 2026-12-07 (owner), open item 171: SUPABASE_SECRET_KEY is deliberately NOT passed here, so every
+      # signed-in spec skips. WHY: the repository variable NEXT_PUBLIC_SUPABASE_URL points at the PRODUCTION project,
+      # so this step has been running the signed-in suite against production. Harmless while it only created test
+      # exchanges, but slice 16 shipped account deletion and its spec deletes an account to prove the flow — 25
+      # accounts were anonymised and their logins removed on production on 2026-12-07, every one of them during a CI
+      # run. The accounts were throwaways the tests had just created, so nobody real was touched, but this runs on
+      # every pull request and is one bad test away from something that matters.
+      #
+      # The unsigned specs still run, so the suite keeps its value. RESTORE the env line below once the variables
+      # point at a database that is not production; do not restore it before then.
       - run: npm run e2e
-        env:
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       # actions/upload-artifact v7 is the latest major as of 2026-11-03 (GitHub releases API).
       - uses: actions/upload-artifact@v7
         if: failure()
