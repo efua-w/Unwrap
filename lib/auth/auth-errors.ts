@@ -6,6 +6,7 @@ export type AuthErrorKind =
   | "no-account" // sending a code with sign-ups off, for an address that has no account
   | "rate-limited" // too many codes or too many checks
   | "wrong-code" // the code is wrong or has expired (Supabase uses one error for both)
+  | "email-in-use" // changing email to an address another account already has (GC-025)
   | "unknown";
 
 export type AuthErrorLike = {
@@ -22,6 +23,9 @@ export function classifyAuthError(error: AuthErrorLike): AuthErrorKind {
   if (error.name === "AuthRetryableFetchError" || error.status === 0) return "network";
   if (code === "otp_disabled" || code === "user_not_found" || message.includes("signups not allowed")) {
     return "no-account";
+  }
+  if (code === "email_exists" || code === "email_conflict_identity_not_deletable" || message.includes("already been registered")) {
+    return "email-in-use";
   }
   if (
     error.status === 429 ||

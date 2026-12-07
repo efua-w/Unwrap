@@ -73,3 +73,13 @@ export async function getMyWishlist(id: string): Promise<MyWishlistDetail | null
     })),
   };
 }
+
+// GC-030: the names of the live exchanges this list is attached to, for the delete confirmation. Owner only (the
+// function checks the caller owns a live list), names only: no id, no person, nothing else.
+export async function getWishlistExchanges(id: string): Promise<string[]> {
+  if (!isUuid(id)) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_wishlist_exchanges", { p_wishlist: id });
+  if (error || !data) throw new Error("Could not read the exchanges.");
+  return data.map((row) => row.exchange_name);
+}

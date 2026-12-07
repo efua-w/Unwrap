@@ -4,7 +4,7 @@ import { renderHtml, renderText, type EmailContent } from "./layout.ts";
 import { exchangeLink, inviteLink, notificationsLink, participantsLink, recipientLink, revealLink } from "./links.ts";
 import type { RenderedEmail, RenderInput } from "./types.ts";
 
-// The emails slices 7, 8, 10 and 12 send, from boards Email-E06, -E07, -E08, -E09, -E10, -E12, -E15, -E19, -E21, -E23 and -E24 (canvas "Unwrap").
+// The emails slices 7, 8, 10, 12 and 16 send, from boards Email-E06, -E07, -E08, -E09, -E10, -E12, -E15, -E19, -E21, -E23 and -E24 (canvas "Unwrap").
 // Slice 12 leaves out of E15 the board's "we'll try again" lines and its "invite one more person and move the join-by date"
 // advice: neither can be done or promised until slice 13 (docs/copy-pending.md). No E15, E23 or E24 names a pair, a giver or
 // a receiver: the only person in them is the reader, and E24 carries the reader's own "revealed" flag, never who they got.
@@ -138,7 +138,7 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
     case "E13": {
       // E13 "Exchange cancelled" (GCO-013, board Email-E13, slice 15). WHY no button and no settings link: it is mandatory and there
       // is nothing to do. WHY the organiser by first name and nothing else: the board names who cancelled. It never says who gave to
-      // whom, even when names were drawn. The account-deletion wording (organiser_left_unwrap) is slice 16 and is not built here.
+      // whom, even when names were drawn. The account-deletion wording (organiser_left_unwrap, slice 16) is the variant below.
       const organiser = other || "The organiser";
       return {
         subject: `${exchange} has been cancelled`,
@@ -146,7 +146,11 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
         heading: `${exchange} is cancelled`,
         greeting: greeting(input.toName),
         paragraphs: [
-          `${organiser} has cancelled ${exchange}.`,
+          // Pending (docs/copy-pending.md P22): no board draws the account-deletion variant. It says what happened and names nobody, because
+          // by now the organiser's profile reads "Former member".
+          input.organiserLeftUnwrap === true
+            ? `The organiser of ${exchange} deleted their Unwrap account, so it has been cancelled.`
+            : `${organiser} has cancelled ${exchange}.`,
           "There's nothing you need to do, and you won't get any more emails about it. Your wishlist is still yours to use.",
         ],
         signoff: "All the best,",
@@ -171,7 +175,10 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
         heading: "You're the organiser now",
         greeting: greeting(input.toName),
         paragraphs: [
-          `${organiser} has made you the organiser of ${exchange}.`,
+          // Pending (P23): the account-deletion variant, for the same reason as E13's.
+          input.organiserLeftUnwrap === true
+            ? `The previous organiser of ${exchange} deleted their Unwrap account and chose you to take over.`
+            : `${organiser} has made you the organiser of ${exchange}.`,
           "You can now invite people, approve requests, edit the dates and draw names. You still can't see who got whom. Nobody can.",
           "Rather not organise it? You can hand it to someone else who's taking part, from the exchange page.",
         ],
@@ -375,6 +382,39 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
         reason: `You're getting this because you're organising ${exchange}.`,
       };
     }
+    case "E25":
+      // E25 "Your data is ready" (GC-027, board Email-E25). BC5 (owner 2026-12-06): the file is ATTACHED, so the board's "The download link works
+      // for 7 days.", its "Download my data" button, the fallback link and "Download it within {link_expiry}." are not used. Pending (P24, P25):
+      // the preview and the line that names the attachment. Mandatory, so no settings link. It names nobody and carries no address of anyone else.
+      return {
+        subject: "Your Unwrap data is ready",
+        preview: "Your copy is attached.",
+        heading: "Your data is ready",
+        greeting: greeting(input.toName),
+        paragraphs: [
+          "Here's the copy of your data you asked for. It has your profile, account email, wishlists and items, and the exchanges you're in. It never includes who anyone drew.",
+          "It's attached to this email as a JSON file.",
+          "Didn't ask for this? Reply to this email and we'll look into it.",
+        ],
+        signoff: "Thanks,",
+        reason: "You're getting this because you asked for a copy of your Unwrap data.",
+      };
+    case "E26":
+      // E26 "Account deleted" (GC-028, board Email-E26). The greeting reads "Hi there," because the person's profile is already anonymised when this
+      // is sent and the queued row carries no name (docs/progress.md). No button, no settings link: it is mandatory and there is nothing to do.
+      return {
+        subject: "Your Unwrap account has been deleted",
+        preview: "Thanks for being part of it.",
+        heading: "Your account is deleted",
+        greeting: greeting(input.toName),
+        paragraphs: [
+          "As you asked, we've deleted your Unwrap account. Your profile, photo and wishlists are gone, and you can't log in any more.",
+          ...(input.handedOver === true ? ["The exchanges you organised now have new organisers."] : []),
+          "Other people's exchanges carry on, and they'll see you as \"Former member\". If you'd like to use Unwrap again, you're welcome back any time.",
+        ],
+        signoff: "All the best,",
+        reason: "You're getting this because you deleted your Unwrap account.",
+      };
     case "E22":
       // E22 "Your person has changed" (GC-017, owner Q14, board Email-E22, slice 14). WHY it names nobody: not the old person and
       // not the new one; Reveal shows them to this giver only. Always sent ("so nobody buys for the wrong person"), so no settings link.

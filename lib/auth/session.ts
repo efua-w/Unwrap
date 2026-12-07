@@ -18,13 +18,16 @@ export const getMyProfile = cache(async (): Promise<MyProfile | null> => {
 
   const { data: row, error: profileError } = await supabase
     .from("profiles")
-    .select("display_name, onboarded_at")
+    .select("display_name, onboarded_at, anonymised_at")
     .eq("id", data.user.id)
     .maybeSingle();
   if (profileError) throw new Error("Could not read the profile.");
   // WHY: every auth user gets a profile from the sign-up trigger. A missing one is a setup fault,
   // not a signed-out visitor, so it must not be hidden behind a redirect loop.
   if (!row) throw new Error("Signed-in user has no profile.");
+  // WHY (GC-028, AC-38, owner Q12): a deleted account's login is removed in the same transaction, but a token issued earlier can stay
+  // valid for up to an hour. Its profile reads "Former member" and is anonymised, so the person is treated as signed out everywhere.
+  if (row.anonymised_at !== null) return null;
   return { id: data.user.id, displayName: row.display_name, onboarded: row.onboarded_at !== null };
 });
 
@@ -46,7 +49,12 @@ export async function requireProfile(returnTo: string, options: { allowNotOnboar
 // For Sign up, Log in and Verify: a signed-in person has no business there. They go to the page
 // they were heading for (`next`, already sanitised by the caller), or Home.
 export async function redirectIfSignedIn(next?: string): Promise<void> {
+  // WHY the profile and not only the token (GC-028): an anonymised account is signed out, so it must not be sent to Home, which would
+  // send it straight back to Log in.
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
-  if (data.user) redirect(next ?? "/home");
+  if (!data.user) return;
+  const { data: row } = await supabase.from("profiles").select("anonymised_at").eq("id", data.user.id).maybeSingle();
+  if (row?.anonymised_at) return;
+  redirect(next ?? "/home");
 }

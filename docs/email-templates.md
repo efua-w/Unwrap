@@ -189,6 +189,25 @@ Supabase sends this template when an existing account asks for a log-in code. Wi
 </html>
 ```
 
+## 3. Change email address (slice 16, GC-025) — owner setting, not yet pasted
+
+Supabase sends this template to the NEW address when a signed-in person changes their email from Account. The screen asks for the 6-digit code, so the template prints `{{ .Token }}` and has no link.
+
+1. Authentication → Sign In / Providers → Email: turn **Secure email change** OFF, so only the new address gets a code and the email changes once it is entered (owner Q5, 2026-12-05). The local stack matches (`double_confirm_changes = false` in `supabase/config.toml`).
+2. Authentication → Emails → Templates → **Change email address**: paste the body below and set the subject.
+
+**Subject** (pending copy, docs/copy-pending.md P26): `Your Unwrap code to change your email`
+
+**Body** (the local copy is `supabase/templates/email_change.html`; the hosted one should use the E01/E02 layout once the board for this email, E03, has been read):
+
+```html
+<p>Your code to change your email on Unwrap is:</p>
+<p style="font-size:2rem;font-weight:bold;letter-spacing:0.25em">{{ .Token }}</p>
+<p>The code works for 10 minutes and can only be used once. If you didn't ask to change your email, you can ignore this message.</p>
+```
+
+The notice to the old address (board E04) is not built; the owner asked for it to be enabled (Q5), which is a hosted setting.
+
 ## Checks after pasting
 
 1. Click **Save** on each template.

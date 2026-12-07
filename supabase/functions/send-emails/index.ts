@@ -95,10 +95,20 @@ Deno.serve(async (request) => {
             return { ...r, other_name: typeof name?.display_name === "string" ? name.display_name : null };
           }
           // Slice 15 (GCO-014): E14's "What's next" facts were put in the payload when the hand-over happened. WHY best effort:
-          // a miss only leaves the row out; the email still sends.
-          if (r.template === "E14") {
+          // a miss only leaves the row out; the email still sends. Slice 16 (GC-028): E13 and E14 also carry organiser_left_unwrap, set
+          // when the organiser deleted their account. A miss reads as the ordinary wording, never as a wrong name.
+          if (r.template === "E13" || r.template === "E14") {
             const payload = (await rpc("get_outbox_payload", { p_id: r.id }).catch(() => null)) as Record<string, unknown> | null;
-            return { ...r, next_step: payload?.next_step ?? null };
+            const left = payload?.organiser_left_unwrap === true;
+            return r.template === "E14"
+              ? { ...r, next_step: payload?.next_step ?? null, organiser_left_unwrap: left }
+              : { ...r, organiser_left_unwrap: left };
+          }
+          // Slice 16 (GC-027, BC5): E25's file. get_data_export is service role only and builds it for this claimed row's own person. WHY a miss
+          // is null and not an error: runSender then does not send and the row keeps its retry.
+          if (r.template === "E25") {
+            const file = await rpc("get_data_export", { p_outbox: r.id }).catch(() => null);
+            return { ...r, export_file: file };
           }
           if (r.template === "E22" && typeof r.exchange_id === "string") {
             const x = await restFirst("exchanges", `id=eq.${encodeURIComponent(r.exchange_id)}&select=budget_preset,gift_day`);
@@ -111,7 +121,7 @@ Deno.serve(async (request) => {
     mark: async (id, errorCode) => {
       await rpc("mark_email_result", { p_id: id, p_error_code: errorCode });
     },
-    send: async (rowId, to, email): Promise<SendOutcome> => {
+    send: async (rowId, to, email, attachment): Promise<SendOutcome> => {
       try {
         const response = await fetch(RESEND_URL, {
           method: "POST",
@@ -121,7 +131,15 @@ Deno.serve(async (request) => {
             // WHY the row id (AC-13, exactly once): a retry after a lost response is the same send to Resend.
             "Idempotency-Key": rowId,
           },
-          body: JSON.stringify({ from, to: [to], subject: email.subject, html: email.html, text: email.text }),
+          body: JSON.stringify({
+            from,
+            to: [to],
+            subject: email.subject,
+            html: email.html,
+            text: email.text,
+            // E25 only (BC5): the person's own export, base64, as Resend takes it. Never logged.
+            ...(attachment ? { attachments: [{ filename: attachment.filename, content: attachment.content }] } : {}),
+          }),
           signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
         });
         return response.ok ? { ok: true } : { ok: false, code: `resend_${response.status}` };

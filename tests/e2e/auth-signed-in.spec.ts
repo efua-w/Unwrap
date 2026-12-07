@@ -169,7 +169,9 @@ for (const { name: width, viewport } of VIEWPORTS) {
           // R1-8: a verify state left in storage must not outlive the session.
           await a.evaluate(() => window.localStorage.setItem("uw_verify", "{}"));
           await a.goto("/profile");
-          await expect(a.getByRole("heading", { level: 1, name: "Amaka" })).toBeVisible();
+          // Slice 16 (board Acc-Profile-default): the heading is "Profile" and the name is the editable field.
+          await expect(a.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible();
+          await expect(a.getByLabel("Display name")).toHaveValue("Amaka");
           await a.waitForLoadState("networkidle");
           await a.getByRole("button", { name: "Log out" }).click();
           await expect(a).toHaveURL(/\/$/);

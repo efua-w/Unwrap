@@ -1,29 +1,14 @@
-import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { Avatar } from "@/components/ui/Avatar";
-import { Icon } from "@/components/ui/Icon";
 import { PROFILE_HREF } from "./nav-items";
 import type { ShellProfile } from "./Sidebar";
+// WHY BackButton is its own module: it needs client code to go back through history (owner, 2026-12-07), and this file is
+// imported by server components. Re-exported so every existing caller keeps working unchanged.
+import { BackButton, type BackLink } from "./BackButton";
 
-export type BackLink = { label: string; href: string };
+export { BackButton, type BackLink };
 
 type Props = { variant?: "top"; profile: ShellProfile } | { variant: "back"; back: BackLink };
-
-/** The labelled Back link (UwButton "back"). WHY a plain link with no background or hover fill:
- * it only navigates, so it must not look like a button (owner, 2026-11-09). */
-export function BackButton({ back }: { back: BackLink }) {
-  // WHY: owner decision 2026-11-03: the in-app Back always goes to the parent page, so it never
-  // leaves the app. Browser Back is unchanged. A plain link needs no client code.
-  return (
-    <Link
-      href={back.href}
-      className="inline-flex min-h-touch-target items-center gap-4 rounded-lg pr-4 text-body-sm-semibold text-text-default hover:underline focus-ring"
-    >
-      <Icon icon={CaretLeft} />
-      {back.label}
-    </Link>
-  );
-}
 
 // Below 768 only. From 768 the Sidebar carries the wordmark and profile, and Back sits inside the page.
 export function Header(props: Props) {

@@ -7,8 +7,18 @@
 // E11 (slice 13) is "Tell everyone what changed" — sent when the organiser edits exchange details (GCO-010).
 // E16 and E22 (slice 14, GC-017) are the organiser's "someone needs a new person" and the giver's "your person has changed".
 // E13 and E14 (slice 15, GCO-013, GCO-014) are "exchange cancelled" (to everyone else in it) and "you're now the organiser".
-export const EMAIL_TEMPLATES = ["E06", "E07", "E08", "E09", "E10", "E11", "E12", "E13", "E14", "E15", "E16", "E19", "E21", "E22", "E23", "E24"] as const;
+// E25 and E26 (slice 16, GC-027, GC-028) are "Your data is ready" (the JSON file attached) and "Account deleted". They belong to a person, not an exchange.
+export const EMAIL_TEMPLATES = [
+  "E06", "E07", "E08", "E09", "E10", "E11", "E12", "E13", "E14", "E15", "E16", "E19", "E21", "E22", "E23", "E24", "E25", "E26",
+] as const;
 export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
+
+// WHY a list of its own: these two are the only templates sent with no exchange, so the sender accepts an empty exchange for them and still
+// refuses one for every other template (a missing exchange there is a broken row, not an account email).
+export const ACCOUNT_TEMPLATES = ["E25", "E26"] as const;
+export function isAccountTemplate(value: EmailTemplate): boolean {
+  return (ACCOUNT_TEMPLATES as readonly string[]).includes(value);
+}
 
 export function isEmailTemplate(value: string): value is EmailTemplate {
   return (EMAIL_TEMPLATES as readonly string[]).includes(value);
@@ -20,6 +30,7 @@ export type RenderInput = {
   toName: string | null;
   /** The recipient's own address. Only E06 prints it. */
   toEmail: string;
+  /** Empty for E25 and E26 only (isAccountTemplate): they have no exchange. */
   exchangeId: string;
   exchangeName: string;
   /** E07 and E08: the person who joined or asked. E06: the inviter. E10: the organiser who nudged. E19: the organiser. Null for E09, E12 and E21 (GCO-007). */
@@ -68,7 +79,20 @@ export type RenderInput = {
    * `drawAt` is set only for an exchange drawn automatically at the join-by moment. WHY no names: it is a moment and two counts.
    */
   nextStep?: { drawn: boolean; drawAt: string | null; wishlistsIn: number | null; wishlistsOf: number | null } | null;
+  /**
+   * E13 and E14 only (slice 16, GC-028): the organiser deleted their account, which changes who the email says acted. WHY a flag and not the
+   * name: by send time the organiser's profile reads "Former member", so the sender cannot say who it was and must not guess.
+   */
+  organiserLeftUnwrap?: boolean | null;
+  /**
+   * E26 only (GC-028): the person organised exchanges that now have new organisers. The board shows its line only when true. False or missing
+   * leaves the line out. Nothing in the sender sets it today (see docs/progress.md): the queued row carries no payload.
+   */
+  handedOver?: boolean | null;
 };
+
+/** A file the sender attaches (E25, BC5). `content` is base64, as Resend takes it. */
+export type EmailAttachment = { filename: string; content: string };
 
 export type RenderedEmail = {
   subject: string;

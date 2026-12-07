@@ -372,9 +372,11 @@ for (const { name: width, viewport } of VIEWPORTS) {
         await expectNoAxeViolations(page);
         await page.screenshot({ path: `test-results/screenshots/exchanges-pastempty-${width}.png`, fullPage: true });
 
-        // Open item 53: Profile's Back is "Back to Exchanges".
+        // Profile's back link still goes to Exchanges, but the label is "Go back" (board Acc-Profile-default, owner
+        // 2026-12-06, superseding the "Back to Exchanges" of open item 53). The exchange page above keeps its own
+        // "Back to Exchanges", which its board still specifies.
         await page.goto("/profile");
-        await expect(page.getByRole("link", { name: "Back to Exchanges" }).first()).toHaveAttribute("href", "/exchanges");
+        await expect(page.getByRole("link", { name: "Go back" }).first()).toHaveAttribute("href", "/exchanges");
       });
 
       test("organiser just organising, with an organiser-chooses draw", async ({ context, page }) => {

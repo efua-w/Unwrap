@@ -55,7 +55,7 @@ for (const { name: width, viewport } of VIEWPORTS) {
           await expect(page).toHaveURL(/\/profile\/notifications$/);
           await expect(page.getByRole("heading", { level: 1, name: NOTIFICATION_COPY.title })).toBeVisible();
 
-          await page.getByRole("link", { name: "Back", exact: true }).click();
+          await page.getByRole("link", { name: "Go back", exact: true }).click();
           await expect(page).toHaveURL(/\/profile$/);
 
           await page.goto("/activity");

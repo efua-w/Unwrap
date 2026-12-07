@@ -144,6 +144,9 @@ describe("classifyAuthError", () => {
     expect(classifyAuthError({ status: 403, code: "otp_expired", message: "Token has expired or is invalid" })).toBe(
       "wrong-code",
     );
+    expect(classifyAuthError({ status: 422, code: "email_exists", message: "A user with this email address has already been registered" })).toBe(
+      "email-in-use",
+    );
     expect(classifyAuthError({ status: 500, code: "unexpected_failure" })).toBe("unknown");
     expect(classifyAuthError({})).toBe("unknown");
   });
