@@ -20,7 +20,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(46);
+select plan(49);
 
 create function pg_temp.val_as(p_role text, who uuid, expr text) returns text
 language plpgsql as $$
@@ -236,12 +236,17 @@ select is((select string_agg(x ->> 'name' || ':' || (x ->> 'you_organise'), '|' 
 select is(current_setting('test.export')::jsonb #>> '{profile,display_name}', 'Ada', 'the profile carries their name');
 
 -- 26-31. What must NOT be in it (AC-19): the key scan, ids, other people, addresses, marks.
+-- BC6 (owner 2026-12-06): the export now carries the person's OWN account email as profile.email, because E25 promises it. Nothing else
+-- about addresses changed: the scan below allows that one key and still refuses every other address-like key.
 select is((select count(*) from unnest(pg_temp.all_keys(current_setting('test.export')::jsonb)) k
-            where k ~* '(assign|recipient|giver|mark|email|address|member|reserv|got_it)'), 0::bigint,
-  'no key names an assignment, recipient, giver, mark, email, address or member');
+            where k ~* '(assign|recipient|giver|mark|address|member|reserv|got_it)' or (k ~* 'email' and k <> 'email')), 0::bigint,
+  'no key names an assignment, recipient, giver, mark, address or member, and the only email key is the plain one');
+select is((select count(*) from jsonb_path_query(current_setting('test.export')::jsonb, '$.**.email')), 1::bigint,
+  'the key email appears exactly once in the whole export');
+select is(current_setting('test.export')::jsonb #>> '{profile,email}', 'u510-1@example.test', 'the account email is present and is the caller''s own (BC6)');
 select is((select count(*) from unnest(pg_temp.all_keys(current_setting('test.export')::jsonb)) k where k = 'id' or k like '%\_id'), 0::bigint, 'no id key');
 select is(current_setting('test.export') ~ '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}', false, 'no uuid appears anywhere in the export');
-select is(current_setting('test.export') ~ '@', false, 'no address appears anywhere in the export');
+select is((select count(*) from regexp_matches(current_setting('test.export'), '@', 'g')), 1::bigint, 'exactly one address appears in the export: the caller''s own');
 select is(current_setting('test.export') ~ '(Bola|Chi|Dayo|Eze)', false, 'no other person''s name appears in the export');
 select is(current_setting('test.export') ~* '(got it|got_it|marked)', false, 'no got-it mark appears in the export');
 
@@ -252,6 +257,8 @@ insert into private.email_outbox (template, recipient_user_id, dedupe_key, claim
 insert into private.email_outbox (template, recipient_user_id, dedupe_key, claimed_until) values ('E09', pg_temp.u(4), 'T510-dayo-e09', now() + interval '10 minutes');
 select is(pg_temp.val_as('service_role', null, format($q$select jsonb_array_length(public.get_data_export(%L) -> 'wishlists')$q$,
   (select id from private.email_outbox where dedupe_key = 'T510-dayo-claimed'))), '0', 'the export is of the row''s own person: Dayo has no lists');
+select is(pg_temp.val_as('service_role', null, format($q$select public.get_data_export(%L) #>> '{profile,email}'$q$,
+  (select id from private.email_outbox where dedupe_key = 'T510-dayo-claimed'))), 'u510-4@example.test', 'and the account email in it is Dayo''s, not Ada''s (BC6)');
 select is(pg_temp.val_as('service_role', null, format('select public.get_data_export(%L)', (select id from private.email_outbox where dedupe_key = 'T510-dayo-unclaimed'))),
   'err:P0002:', 'an unclaimed row is refused');
 select is(pg_temp.val_as('service_role', null, format('select public.get_data_export(%L)', (select id from private.email_outbox where dedupe_key = 'T510-dayo-sent'))),

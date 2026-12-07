@@ -26,6 +26,7 @@ Each decision below is rewritten into the stories it affects, which carry an **U
 | Draw, names drawn and reveal (2026-11-22) | Owner accepted Q1 to Q12 as recommended. The schema is approved (`private.assignments`, `exchange_status` returns `drawn`, E19 and E21, a Names drawn Activity kind). Drawing before join-by is allowed and closes joining at once. The Names drawn page says "{told} of {n} people, by email". The action card shows on the exchange page and the Exchanges rows. A request the draw closed shows on Exchanges with Dismiss. Activity gets a Names drawn event. "View their wishlist" is not shown until slice 11 and Most wanted rows are plain. After the draw Organiser tools shows only Exclusions. Most wanted is up to 3, recently changed first. `/drawn` is organiser-only and `/reveal` is giver-only. Copy with no board goes to docs/copy-pending.md. Unsent "your list is missing" nudges are cancelled at the draw. | GCO-011, GCO-012, GC-014, GC-013, GC-006, GC-007, GC-026 |
 | Invite page after an early draw (2026-11-23) | An exchange closed by the draw reports the draw day as the day joining closed, not the join-by date. | GC-002, GCO-011 |
 | Recipient wishlist and got-it marks (2026-11-23) | Owner accepted Q1 to Q9 as recommended and decided four board conflicts. The schema is approved (`private.gift_marks`, `open_recipient_list`, `set_gift_mark`, `detach_wishlist`, a state check on `get_my_recipient`, attach and ideas after the draw). The list is at `/exchanges/[id]/recipient`: giver-only, after the reveal, while names are drawn or after the gift day; refused once the exchange is complete or cancelled. The recipient's name and items are never in the page the server sends, and the loading state has a neutral heading with no name. A device that has hidden the person shows "Hidden on this device" with Show, which goes to Reveal, and loads nothing. The hint on the list and the item sheet reads "Only you can see what you mark. {first} never will." (Reveal keeps "Only you can see this. {first} never will."). "Over budget" is a trailing badge on the row, one badge per row, in the order You got this, Over budget, Updated; the budget note is in range form. "Updated" means changed since you last opened the list. The no-list body reads "The budget is your best guide for now." (the board's reminder clause is dropped because nudges are refused after the draw). The revealed card on the exchange page has no Dismiss. After the draw a list can be attached only when nothing is attached, and "Remove wishlist…" is for personal lists only (ideas are removed item by item). Decided by Tobechukwu Olih. | GC-010, GC-013, GC-014, GC-015 |
+| Account, export and delete (2026-12-06) | Owner answered Q1 to Q16, D1 to D3 and BC1 to BC6 (2026-12-05 and 2026-12-06). Deleting an account anonymises the profile and removes the login in one transaction, with a picker per organised exchange in the same sheet (this overrides the design's "choose a new organiser, then come back" flow). The data export is an emailed JSON attachment, not a download link, and includes the account email. The display name limit stays 50. No phone anywhere. Profile photos wait for slice 17. | GC-024, GC-025, GC-027, GC-028, GC-030 |
 
 ## What changed in v1.1
 
@@ -1009,7 +1010,9 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 ### GC-024 · Account: Profile
 
-**Updated 2026-11-04 (Tobechukwu Olih), slice 1:** a minimal Profile is built first: the name and Log out only. Log out ends this device's session only (other devices stay signed in), clears the saved verify state on this device, and lands on Landing. Photo, masked email and the links to Account, Notifications and Privacy arrive with slice 16.
+**Updated 2026-11-04 (Tobechukwu Olih), slice 1:** a minimal Profile is built first: the name and Log out only. Log out ends this device's session only (other devices stay signed in), clears the saved verify state on this device, and lands on Landing.
+
+**Updated 2026-12-06 (decided by Tobechukwu Olih), slice 16:** Profile now shows the editable name (saved with a Save button; up to 50 characters, the counter reads "n/50": the design's "9/40" is a design error), the masked email ("am•••••@gmail.com": two characters, five bullets, the domain), and the rows Account, Notifications and Privacy in that order, then Log out. The photo button waits for slice 17: until then the avatar shows initials with "Until then, people see your initials." There is no Phone row (not in v1). The email note reads "Organisers of your exchanges can see your email. Change it in Account." Wording not yet approved and awaiting the owner: the Save button and its "Name saved." toast, and the load-error line (copy-pending P20, P21).
 
 **As Participant, I want to** edit how I appear to others, **so that** my name and photo stay right.
 
@@ -1019,7 +1022,7 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 #### In scope — Dev tasks
 
-- Name, photo; masked email; links to Account, Notifications, Privacy (in that order); Log out. (Phone: not in v1, decided 2026-11-03.)
+- Name (editable, 1 to 50 characters; a blank name is refused with the typed text kept), photo (slice 17); masked email, computed on the server so the page never holds the full address; links to Account, Notifications, Privacy (in that order); Log out. (Phone: not in v1, decided 2026-11-03.)
 
 #### Edge cases — Non-standard scenarios
 
@@ -1032,10 +1035,14 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 #### Content
 
 - "Until then, people see your initials."
+- "Add a name so your group knows it's you." (a blank name)
+- "Organisers of your exchanges can see your email. Change it in Account."
 
 ### GC-025 · Account: Settings
 
 **Updated 2026-11-03 (Tobechukwu Olih):** email change only; adding a phone number is not in v1.
+
+**Updated 2026-12-06 (decided by Tobechukwu Olih), slice 16:** built at `/profile/account`. Change email is its own screen (`/profile/account/email`) and the code is entered at `/profile/account/verify`, which reopens after a trip to the email app (10 minutes). The code goes to the NEW address only (hosted "Secure email change" is off), and the email changes only once it is entered; the confirmation is the toast "Email changed to {masked}." An address another account already uses is refused with "That email is already used by another Unwrap account." (this tells a signed-in person that an address has an account; the owner accepted that, 2026-12-05, noted against open item 29). The Account privacy line is now "Used for sign-in codes. Organisers of your exchanges can see your email." because organisers do see addresses (decision 2026-11-15). Wording not yet approved and awaiting the owner: the change-email load and failure lines (copy-pending P21, P19 reuses already-approved lines).
 
 **As Participant, I want to** change my email, **so that** I can keep signing in.
 
@@ -1046,7 +1053,7 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 #### In scope — Dev tasks
 
 - "Signs in with: Email code".
-- Change email → code sent to the new address (Verify code). The email changes only once the code sent to the new address is entered.
+- Change email → code sent to the new address (Enter the code, the new address shown in full). The email changes only once the code sent to the new address is entered. Queued emails and Participants follow the new address.
 - Add or change a phone number: not in v1.
 - Delete my account… → GC-028.
 
@@ -1060,7 +1067,11 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 #### Content
 
-- "Used for sign-in codes only. Never shown to others."
+- "Used for sign-in codes. Organisers of your exchanges can see your email."
+- "You sign in with {masked} now. We'll send a code to the new address, and your email changes once you enter it."
+- "That email is already used by another Unwrap account."
+- "That code doesn't match. Check the latest one we sent, or send a new code."
+- "Email changed to {masked}."
 
 ### GC-026 · Account: Notifications
 
@@ -1108,6 +1119,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 **Updated 2026-11-08 (Tobechukwu Olih, slice 3):** only "Default for new wishlists" ships now, reached from a "Privacy" row on the minimal Profile; it saves on change. Saved lines: "Saved. New wishlists start as Anyone with the link." / "Saved. New wishlists start as Private."; failure: "We couldn't save your default, so it's still {the previous choice}. Try again." The data export and "Who sees what" arrive with slice 16. New wishlists start from this default (Private if it cannot be read); Edit list shows the list's own value.
 
+**Updated 2026-12-06 (decided by Tobechukwu Olih), slice 16:** the export and "Who sees what" are built. "Email me my data" emails ONE file, `unwrap-data-YYYY-MM-DD.json`, attached to the email (E25); there is no download link (this overrides the design's expiring link, which the design itself calls an assumption). The file holds the person's profile with their account email, settings, lists (live ones, ideas lists, and deleted ones still attached to an exchange) with their live items, and the exchanges they are in, with ISO 8601 UTC times and the person's time zone stated once. It never holds an assignment, a recipient, a giver, a got-it mark, anyone else's name or address, or an id. At most 3 requests a day; on the 3rd the button is disabled and the page says "You've asked 3 times today. You can ask again tomorrow.", also on load. "Who sees what" has three rows (You, Your giver, Organisers) and the footnote about deleting an attached list. The Organisers row says organisers see addresses, as decided on 2026-11-15. Wording not yet approved and awaiting the owner: the two E25 lines that replace the design's download-link copy, "Your copy is attached." and "It's attached to this email as a JSON file." (copy-pending P24, P25).
+
 **As Participant, I want to** see and control who sees my stuff, **so that** I trust the app with my lists.
 
 #### Context
@@ -1117,8 +1130,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 #### In scope — Dev tasks
 
 - Default visibility for new wishlists (Private or Anyone with the link; starts as Private).
-- Read-only explainer of how secrecy works (only you / organisers / your giver).
-- Request a copy of my data (emailed): a JSON file of my profile, account email, wishlists and items, and the exchanges I'm in — never anyone's draw. Up to 3 requests a day.
+- Read-only "Who sees what" explainer of how secrecy works (You / Your giver / Organisers), with the footnote "If you delete a list that's attached to an exchange, your giver can still see it there."
+- Request a copy of my data (emailed, the JSON file attached): my profile, account email, wishlists and items, and the exchanges I'm in — never anyone's draw. Up to 3 requests a day.
 - The default applies to new lists made in Wishlists. Ideas added in an exchange (GC-010) are always private to my giver there.
 
 #### Edge cases — Non-standard scenarios
@@ -1131,11 +1144,16 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 #### Content
 
-- "Organisers see who has joined and who has a wishlist, but never who got whom."
+- "Organisers: Who has joined, their email address and who has a wishlist, but never who got whom." (replaces "Organisers see who has joined and who has a wishlist, but never who got whom.", which left out the addresses)
+- "We'll email a file with your profile, wishlists and exchanges to {masked}. You can ask up to 3 times a day."
+- "We'll email your data to {masked}."
+- "You've asked 3 times today. You can ask again tomorrow."
 
 ### GC-028 · Account: Delete
 
 **Updated in v1.1:** an organiser of an active exchange hands it over first; it's cancelled only if nobody can take it.
+
+**Updated 2026-12-06 (decided by Tobechukwu Olih), slice 16:** built. The Delete account sheet has one picker per exchange the person organises and someone could take over (every exchange that is not cancelled or complete, including one whose gift day has passed). Delete stays disabled until each has a choice. Nothing is committed until Delete; then everything runs in ONE transaction, so a failure anywhere changes nothing: hand-overs and cancels, leaving every other live exchange (after the draw this sets up the same blind repair as GC-017, and the organiser's email names only the person who left), declining pending join requests silently, soft-deleting every wishlist, scrubbing the person's address from queued mail and invite records, anonymising the profile ("Former member", no photo) and removing the login. The design's flow (a view-only sheet that sends the person to the hand-over screen, then "come back here to delete your account") is NOT built. Cancelled and complete exchanges are left as a record; history shows "Former member". The organiser of a cancelled exchange and the new organiser get the E13 and E14 variants that say the organiser deleted their account, and the person gets E26 "Your account is deleted". The address is free to sign up again, as a new account with no link to the old one. A session token issued before deletion may work for up to an hour for reads the database allows; the app treats an anonymised profile as signed out. Wording not yet approved and awaiting the owner: every line of the in-sheet picker that replaces the design's flow, the future-tense summary lines, the stale-choice error, and the E13/E14 account-deletion variants (copy-pending P1-P8, P22, P23, P28).
 
 **Note 2026-11-04 (Tobechukwu Olih), from slice 1:** `profiles.id` references the sign-in account with no cascade, on purpose: deleting the account has to anonymise the profile first (`anonymised_at`), so the database refuses to delete an account that still has a profile. The delete flow in slice 16 must anonymise, then delete. See the plan, section 5.
 
@@ -1148,7 +1166,7 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 #### In scope — Dev tasks
 
 - List what's deleted (profile, wishlists) and which exchanges are affected (after the draw, the organiser repairs the pairs blindly as in GC-017; everyone else stays paired).
-- If I organise an active exchange → "Choose a new organiser" for each one (GCO-014): pick from people taking part. The hand-over is instant and the new organiser is told.
+- If I organise an active exchange → "Choose a new organiser for {exchange}." for each one, in the same sheet (GCO-014 rules): pick from people taking part. The hand-over happens when I press Delete, in the same transaction as the rest, and the new organiser is told.
 - If nobody else is taking part → that exchange is cancelled and everyone in it is told.
 - On delete: the account is anonymised ("Former member"), wishlists hidden (soft delete), photo and login removed; the anonymised profile stays so others' exchanges and pairs hold together.
 
@@ -1156,6 +1174,7 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 - Recipient deletes account after the draw → the same repairs as someone leaving (GC-017).
 - Organiser of several active exchanges → one new organiser chosen per exchange before Delete is enabled.
+- A chosen person can no longer take over by the time I press Delete (they left) → nothing changes, the sheet refreshes and I choose again.
 
 #### RAIDS — Risks, Assumptions, Issues, Dependencies
 
@@ -1163,8 +1182,14 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 #### Content
 
+- "Delete your account?"
+- "Your profile, wishlists, photo and login are deleted. In exchanges you're in, you'll show as Former member so everyone keeps their person."
+- "Your profile, wishlists, photo and login are deleted. You're not in any exchanges, so nobody else is affected." (no exchanges)
 - "Choose a new organiser for {exchange}."
-- "{exchange}, which you organise, is cancelled. Everyone in it is told." (only when nobody can take it over)
+- "{First name} will organise {exchange}."
+- "{exchange}: names are drawn, so {First name} will fix the pairs. Nobody sees any names."
+- "{exchange}, which you organise, will be cancelled because nobody else is in it yet." (only when nobody can take it over)
+- "Choose a new organiser for each exchange to delete your account." (under a disabled Delete)
 
 ### GC-029 · System: Unavailable & offline
 
@@ -1202,6 +1227,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 **Updated in v1.1:** the kept items show as "Your list for this exchange" with a "kept from a list you deleted" subline.
 
+**Updated 2026-12-06 (decided by Tobechukwu Olih), slice 16:** built. The confirmation names every live exchange the list is in (cancelled and complete ones are a record and are not named) and says the items stay; Undo restores the list WITHOUT putting it back in the exchanges when it was empty. A list with no items detaches on delete, so the person counts as "no wishlist" again, and the confirmation says so in its own words (no design: "It has no items, so it comes out of {exchange}. Undo brings the list back, but not into that exchange."). Lists deleted before this change that were empty and still attached were detached once. The title keeps the single quotes this product uses ("Delete 'My Christmas wishlist'?"). Wording not yet approved and awaiting the owner: the empty-attached sentence quoted above and the single-quote title, which follows the 2026-11-05 decision rather than the design's double quotes (copy-pending P17, P18).
+
 **As Participant, I want to** delete a wishlist that is attached to one or more exchanges, **so that** I can tidy up my lists without taking away what my giver relies on.
 
 #### Context
@@ -1211,7 +1238,7 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 #### In scope — Dev tasks
 
-- Confirmation names every exchange the list is in and says the items will stay there.
+- Confirmation names every exchange the list is in and says the items will stay there ("Its {n} items stay in {exchange} and {exchange}, so your givers can still see them. They won't change after this."). A Private list gets only this; a list anyone with the link can see adds "Anyone with the link will see that it's gone."
 - On delete: the list leaves My wishlists; its items stay in each exchange exactly as they were at that moment (same name, price, link, note, priority), frozen — nobody can change them.
 - Nothing changes for anyone else: the organiser's readiness count stays the same (GCO-006); my giver still sees the items (GC-015) and their "got it" marks stay; no one is notified.
 - In exchange detail, Your part shows "Your list for this exchange" with the subline "Kept from a list you deleted. It can't be changed now."
@@ -1221,7 +1248,7 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 #### Edge cases — Non-standard scenarios
 
 - List in several exchanges at different stages → items stay in all of them.
-- List was empty when deleted → nothing stays, so I count as "no wishlist" in that exchange again; Undo doesn't re-attach it.
+- List was empty when deleted → nothing stays, so I count as "no wishlist" in that exchange again; Undo doesn't re-attach it. The confirmation says this before I delete.
 - Deleted while my giver has the list open → their view doesn't change.
 - Complete / past exchanges → items stay as a read-only record.
 - Deleting my account (GC-028) → I leave my exchanges, so my items leave with me. This rule doesn't apply.

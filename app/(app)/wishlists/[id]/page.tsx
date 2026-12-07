@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { SkeletonRegion } from "@/components/ui/SkeletonRegion";
 import { LoadError } from "@/features/wishlists/components/LoadError";
 import { WishlistDetail } from "@/features/wishlists/components/WishlistDetail";
-import { getMyWishlist } from "@/features/wishlists/queries";
+import { getMyWishlist, getWishlistExchanges } from "@/features/wishlists/queries";
 import { requireProfile } from "@/lib/auth/session";
 import { buildShareUrl } from "@/lib/site-url";
 
@@ -39,10 +39,14 @@ function DetailLoading() {
 async function DetailContent({ id }: { id: string }) {
   let detail;
   let shareUrl = "";
+  let exchanges: string[] = [];
   try {
     detail = await getMyWishlist(id);
     // WHY here: the link is built on the server from SITE_URL; the browser never sees the token on its own.
     if (detail) shareUrl = await buildShareUrl(detail.shareToken);
+    // GC-030: read with the page so the delete confirmation can name every exchange. A failed read is the load error, never
+    // "not in any exchange", which would be a false thing to tell someone about to delete.
+    if (detail) exchanges = await getWishlistExchanges(id);
   } catch {
     return <LoadError title="We couldn't load this list." />;
   }
@@ -60,5 +64,5 @@ async function DetailContent({ id }: { id: string }) {
     );
   }
 
-  return <WishlistDetail list={detail.list} items={detail.items} shareUrl={shareUrl} />;
+  return <WishlistDetail list={detail.list} items={detail.items} shareUrl={shareUrl} exchanges={exchanges} />;
 }

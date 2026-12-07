@@ -312,3 +312,61 @@ The database layer (steps 0–8) is now unblocked.
 - Checks: `npx supabase db reset && npx supabase test db`: Files=61, Tests=1621, Result: PASS. database.types.ts not touched (no signature change).
 - Outstanding issues: the supabase_auth_admin check is manual (above).
 - Next action: tester/reviewer re-check; main session repeats the manual role check after the hosted apply.
+
+## Board copy, second pass — 2026-12-06
+
+### Delete a wishlist (canvas 1 `Wishlist-List-deleteattached-m`, `-delete-m`)
+Sheet `kind="destructive"`, buttons **"Delete list"** and **"Keep list"**.
+- Attached: title **`Delete "{list}"?`**, body **"Its {n} items stay in {exchange} and {exchange}, so your givers can still see them. They won't change after this."**
+- Not attached: body **"It isn't in any exchange, so nothing else changes. Anyone with the link will see that it's gone."**
+- **No board for the empty-attached variant** (the list that now detaches on delete). Copy needed → pending.
+
+### E25 "Your data is ready" (canvas 1 `Email-E25`) — P1, "In stories"
+- Subject **"Your Unwrap data is ready"**, preview **"Download it within {link_expiry}."**
+- Heading **"Your data is ready"**, "Hi {first},", then **"Here's the copy of your data you asked for. It has your profile, account email, wishlists and items, and the exchanges you're in. It never includes who anyone drew."**
+- Then **"The download link works for 7 days."**, CTA **"Download my data"** → `action_url`, the usual fallback-link line, then **"Didn't ask for this? Reply to this email and we'll look into it."**
+- Sign-off "Thanks,". Footer "You're getting this because you asked for a copy of your Unwrap data."
+- Variables: `first_name, link_expiry, action_url`. Mandatory, no unsubscribe.
+- Board note, verbatim: **"Assumption: an expiring download link, not an attachment."**
+
+### E26 "Account deleted" (canvas 1 `Email-E26`) — P2, "Recommendation"
+- Subject **"Your Unwrap account has been deleted"**, preview **"Thanks for being part of it."**
+- Heading **"Your account is deleted"**, "Hi {first},", then **"As you asked, we've deleted your Unwrap account. Your profile, photo and wishlists are gone, and you can't log in any more."**
+- Conditional on `handed_over`: **"The exchanges you organised now have new organisers."**
+- Then **"Other people's exchanges carry on, and they'll see you as \"Former member\". If you'd like to use Unwrap again, you're welcome back any time."**
+- Sign-off "All the best,". Footer "You're getting this because you deleted your Unwrap account." No CTA.
+- Variables: `first_name, handed_over`. Mandatory. Board note: sent to the address captured before anonymisation — which is what `delete_my_account` already does.
+
+## Conflicts from the second pass
+
+**BC5 (blocking the export round) — E25 is a download link on the board, but an attachment by decision.**
+Q10 (accepted 2026-12-05) says one `unwrap-data-YYYY-MM-DD.json` **attachment**, and the shipped database layer matches it: `get_data_export` returns jsonb for the sender to attach via Resend. The board instead shows a **"Download my data"** button, an `action_url`, a `link_expiry` and the line "The download link works for 7 days." The board itself labels this **"Assumption: an expiring download link, not an attachment."**
+- A link is materially more work and a new security surface: somewhere to store the file, a signed or tokenised URL, an expiry, and a route serving one person's personal data to an unauthenticated request. It would need its own threat model and its own security tests.
+- The attachment needs none of that, is already built in the database, and has no retention or expiry problem.
+- **Recommendation: keep the attachment (Q10), and log the board's link flow as a deliberate deviation.** The board flags it as an assumption rather than a decision, which is exactly the case where the decision should win. If the owner prefers the link, it is a separate piece of work with its own plan, and the E25 copy ("The download link works for 7 days.", the CTA and the fallback line) then has to change anyway.
+
+**BC6 — the export should include the account email after all.**
+Reviewer R1-7 noted the export omits the person's own address and left it as the owner's call. The board settles it: E25 says the file **"has your profile, account email, wishlists and items"**. So the address belongs in the export. This contradicts the shipped `get_data_export`, which omits it (`20261205023408:90-96`). Small fix, but it needs a follow-up migration now that M2 is applied.
+
+## Owner decisions, third pass — 2026-12-06 (decided by Tobechukwu Olih)
+- **BC5: keep the attachment.** The export is one `unwrap-data-YYYY-MM-DD.json` file attached to E25, as Q10 decided and as the shipped `get_data_export` already supports. The board's download-link flow is a deliberate deviation, logged in copy-pending. Consequences for E25's copy, which must NOT ship as drawn:
+  - Drop **"The download link works for 7 days."**
+  - Drop the CTA **"Download my data"**, its `action_url` and the "Button not working? Paste this link…" fallback line.
+  - Drop `link_expiry` from the variables, and from the preview text **"Download it within {link_expiry}."** — a replacement preview line is needed (pending).
+  - Keep: the subject, the heading, the greeting, the body "Here's the copy of your data you asked for. It has your profile, account email, wishlists and items, and the exchanges you're in. It never includes who anyone drew.", the "Didn't ask for this?" line, the sign-off and the footer.
+  - A line naming the attachment is needed, since the email no longer explains how to get the file (pending).
+- **BC6: include the account email in the export**, as E25's own body promises. Needs a follow-up migration, because M2 is applied.
+
+## Builder — round 3 (progress notes) — 2026-12-06
+- BC6 done: migration `20261206090000_data_export_account_email.sql` replaces `get_data_export` (same signature and grants, `profile.email` added, body otherwise identical to M2 section 3, diffed). 510 extended (plan 46 to 49: key scan allows exactly `email`, exactly one `@` in the file and it is the caller's own, Dayo's export holds Dayo's). Seen red against the old function (3 failures: no `profile.email`, 0 keys, 0 addresses), then 49/49 green after applying locally through psql. Applied to the LOCAL stack only.
+- Steps 9-13 (app layer) written: GC-030 confirmation variants (`DELETE_ATTACHED_COPY`, `getWishlistExchanges`, the detail page now reads the exchanges), `maskEmail`, `requireProfile` anonymised-is-signed-out (and `redirectIfSignedIn` does not bounce an anonymised token to Home), Profile (name form with Save, masked email, Account/Notifications/Privacy rows), Account (`Signs in with`, masked email with Change, privacy alert, Delete sheet with in-sheet pickers), Change email (`/profile/account/email`), Verify (`/profile/account/verify`, cookie `uw_email_change`), Privacy (data export card with limit state on load, Who sees what).
+- Step 14 done: E25 (attachment, BC5), E26, and the E13/E14 `organiser_left_unwrap` variants in render/process/index; `buildExportAttachment` refuses a file with a forbidden key. Unit tests 146 pass (emails, mask-email, auth) with `--pool=vmThreads`.
+- Step 15 (docs) done: copy-pending P1-P28, progress.md (slice row, items 40 and 48 closed, 97 updated, items 154-165, a Decisions row), the GC-024/025/027/028/030 rewrites dated 2026-12-06, docs/email-templates.md section 3. e2e and the final checks follow.
+
+## Builder — round 3 — 2026-12-06
+- Task: slice-16 — app layer (planner round 2 steps 9 to 15) plus the BC6 follow-up migration
+- Requirements: GC-024, GC-025, GC-027, GC-028, GC-030; owner decisions BC1 to BC6, D3, Q1 to Q16; AC-1 to AC-58 (app part)
+- Files/components: migration `20261206090000_data_export_account_email`; pgTAP 510 (extended); `features/account/*` (copy, delete-plan, types, ProfileNameForm, ChangeEmailForm, VerifyEmailChangeForm, EmailChangedToast, DataExportCard, WhoSeesWhat, DeleteAccountSheet, actions, queries); `app/(app)/profile/{page,account/page,account/email/page,account/verify/page,privacy/page}.tsx`; wishlist delete (`DeleteWishlistSheet`, `WishlistDetail`, copy, queries, detail page); `lib/format/mask-email.ts`; `lib/auth/{session,auth-errors,email-change-state,email-change-cookie}.ts`; `features/auth/email-code.ts`; `send-emails/{process,index}.ts` and `_shared/emails/{types,render}.ts`; `supabase/config.toml` and `supabase/templates/email_change.html`; unit tests (account, mask-email, emails, auth); e2e `account-signed-in.spec.ts`, `auth-signed-in.spec.ts` (one stale heading assertion), `global-setup.ts`; docs.
+- Work completed: everything listed in the task. Checks (this round): `npx supabase db reset` then `npx supabase test db` Files=61, Tests=1624, PASS; `npx tsc --noEmit` clean; `npm run lint` clean; `npm run tokens:check` passed; `npm run secrets:check` passed; `npx vitest run --pool=vmThreads` 25 files, 614 tests pass (the default pool still fails with a Vitest worker error in this shell); `npm run build` passes on the retry (the first run stops on the Next.js upgrade notice); Playwright on the LOCAL stack (`.env.local` points at 127.0.0.1:54321, the dev server on port 3000) at 390/768/1440: `account-signed-in` 27 passed after the last edit (24 in the full run plus the 3 new AC-38 runs; one transient axe failure at 768 did not come back in 12 repeats), `auth-signed-in`, `notifications-signed-in`, `wishlists-signed-in`, `share-signed-in` 51 passed, 3 skipped (pre-existing real-email tests), 3 failed on a stale Profile heading assertion that is fixed and re-run green.
+- Outstanding issues: see the report (E26 greeting and handed-over line, migration 20261206090000 not applied to production, `send-emails` redeploy, hosted Auth settings, no board comparison or signed-in click-through by a person, the supabase_auth_admin guard CI gap).
+- Next action: tester round, then reviewer; main session applies 20261206090000 to production with the owner, runs `db:drift --strict`, and redeploys `send-emails`.

@@ -223,7 +223,9 @@ web3 = 30
 enabled = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
-double_confirm_changes = true
+# WHY false (slice 16, owner Q5, GC-025): the code goes to the NEW address only and the email changes once it is entered. The hosted
+# project needs "Secure email change" turned off to match (owner setting, docs/email-templates.md).
+double_confirm_changes = false
 # If enabled, users need to confirm their email address before signing in.
 enable_confirmations = false
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
@@ -257,6 +259,12 @@ otp_expiry = 600
 [auth.email.template.magic_link]
 subject = "Your Unwrap sign-in code"
 content_path = "./supabase/templates/magic_link.html"
+
+# WHY a template with {{ .Token }} and no link (slice 16, GC-025): the change-email screen asks for the 6-digit code, never a link. Subject and
+# body are pending copy (docs/copy-pending.md P26); the hosted project needs the same template (docs/email-templates.md).
+[auth.email.template.email_change]
+subject = "Your Unwrap code to change your email"
+content_path = "./supabase/templates/email_change.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

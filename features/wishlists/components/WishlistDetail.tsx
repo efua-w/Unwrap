@@ -46,9 +46,9 @@ type Sheet =
   | { kind: "add-item" }
   | { kind: "edit-item"; item: OwnerWishlistItem };
 
-type Props = { list: OwnerWishlist; items: OwnerWishlistItem[]; shareUrl: string };
+type Props = { list: OwnerWishlist; items: OwnerWishlistItem[]; shareUrl: string; exchanges: readonly string[] };
 
-export function WishlistDetail({ list, items, shareUrl }: Props) {
+export function WishlistDetail({ list, items, shareUrl, exchanges }: Props) {
   const router = useRouter();
   const toast = useToast();
   const { online, reportNetworkError } = useNetworkStatus();
@@ -258,6 +258,8 @@ export function WishlistDetail({ list, items, shareUrl }: Props) {
         open={sheet.kind === "delete"}
         onClose={close}
         list={list}
+        exchanges={exchanges}
+        itemCount={shown.length}
         onDeleted={() => {
           close();
           toast.show({

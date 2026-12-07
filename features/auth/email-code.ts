@@ -1,9 +1,9 @@
 import { classifyAuthError, type AuthErrorKind } from "@/lib/auth/auth-errors";
 import { createClient } from "@/lib/supabase/client";
 
-// The two calls that run in the browser (owner decision 2026-11-04): Supabase counts rate limits
+// The calls that run in the browser (owner decision 2026-11-04): Supabase counts rate limits
 // per IP, so a shared server IP would lock everyone out together. Each returns a kind, never
-// Supabase's own text.
+// Supabase's own text. Slice 16 adds the two for changing a signed-in person's email (GC-025).
 
 export type CodeResult = { ok: true } | { ok: false; kind: AuthErrorKind };
 
@@ -45,6 +45,23 @@ export type VerifyResult = CodeResult;
 export async function verifyCode(email: string, token: string): Promise<VerifyResult> {
   try {
     const { error } = await createClient().auth.verifyOtp({ email, token, type: "email" });
+    if (error) return { ok: false, kind: classifyAuthError(error) };
+    return { ok: true };
+  } catch {
+    return { ok: false, kind: "network" };
+  }
+}
+
+// GC-025: asks Supabase Auth to send a code to the NEW address. The email changes only when verifyEmailChange accepts that code (the hosted
+// "Secure email change" setting is off, so there is no second code to the old address; docs/tasks/slice-16.md Q5). A new address that
+// another account already uses comes back as "email-in-use".
+export function sendEmailChangeCode(newEmail: string): Promise<CodeResult> {
+  return guarded(() => createClient().auth.updateUser({ email: newEmail }));
+}
+
+export async function verifyEmailChange(newEmail: string, token: string): Promise<VerifyResult> {
+  try {
+    const { error } = await createClient().auth.verifyOtp({ email: newEmail, token, type: "email_change" });
     if (error) return { ok: false, kind: classifyAuthError(error) };
     return { ok: true };
   } catch {

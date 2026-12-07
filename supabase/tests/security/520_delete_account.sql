@@ -336,7 +336,14 @@ select is((select count(*) from auth.users where id = pg_temp.u(17)), 0::bigint,
 -- 64-66. Dee: now a valid choice works after the refusals.
 select is(pg_temp.del(20, pg_temp.hand(pg_temp.x('x14'), pg_temp.mid(pg_temp.x('x14'), 21))), '1', 'Dee deletes her account once the choice is valid');
 select is((select organiser_id = pg_temp.u(21) from public.exchanges where id = pg_temp.x('x14')), true, 'Eli organises X14');
-select is((select count(*) from private.email_outbox where template = 'E26'), 9::bigint, 'one E26 for each of the nine people deleted');
+-- WHY scoped to this file's own users (main session, 2026-12-06): an unscoped count asserts "there are exactly nine E26 rows
+-- in the whole database", which is not what the description claims and is true only on a pristine one. It read 27 on a local
+-- stack where the signed-in e2e had already deleted accounts of its own (18 committed rows plus this file's 9). Every user
+-- here comes from pg_temp.u(n), so the id prefix pins the scope and the assertion now tests what it says.
+select is(
+  (select count(*) from private.email_outbox o
+    where o.template = 'E26' and o.sender_id::text like 'b0000000-0000-4000-8000-0000000520%'),
+  9::bigint, 'one E26 for each of the nine people deleted');
 
 -- 67-68. Referential integrity (OR-1, OR-7): nothing that referenced a deleted person was removed or orphaned.
 select is((select count(*) from public.profiles where anonymised_at is not null and id::text like 'b0000000-0000-4000-8000-0000000520%'), 9::bigint, 'all nine profile rows remain');

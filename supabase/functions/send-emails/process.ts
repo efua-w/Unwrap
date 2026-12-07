@@ -1,4 +1,4 @@
-import { isEmailTemplate, type RenderedEmail, type RenderInput } from "../_shared/emails/types.ts";
+import { isAccountTemplate, isEmailTemplate, type EmailAttachment, type RenderedEmail, type RenderInput } from "../_shared/emails/types.ts";
 import { renderEmail } from "../_shared/emails/render.ts";
 
 // One run of the sender (slice 7, AC-13): claim due rows, render, send, write the result back.
@@ -6,7 +6,8 @@ import { renderEmail } from "../_shared/emails/render.ts";
 // outcome goes back as a short code and never as a message. WHY no logging in this file: a row carries an
 // address, and a provider's error text can echo it (AC-13). Only counts leave a run.
 
-export type DueRow = RenderInput & { id: string; attempts: number };
+/** `exportFile` is E25's file, read when the row was claimed (get_data_export); null for every other row. */
+export type DueRow = RenderInput & { id: string; attempts: number; exportFile: unknown };
 
 export type SendOutcome = { ok: true } | { ok: false; code: string };
 
@@ -14,7 +15,7 @@ export type Ports = {
   claim: (limit: number) => Promise<unknown[]>;
   /** `null` marks the row sent. Any other value is a short code and keeps the row for a retry. */
   mark: (id: string, errorCode: string | null) => Promise<void>;
-  send: (rowId: string, to: string, email: RenderedEmail) => Promise<SendOutcome>;
+  send: (rowId: string, to: string, email: RenderedEmail, attachment?: EmailAttachment) => Promise<SendOutcome>;
   appBaseUrl: string;
 };
 
@@ -47,7 +48,9 @@ export function parseDueRow(raw: unknown): { id: string; row: DueRow | null; cod
   const exchangeName = str(r.exchange_name);
   if (!id) return { id, row: null, code: "bad_row" };
   if (!template || !isEmailTemplate(template)) return { id, row: null, code: "unknown_template" };
-  if (!toEmail || !exchangeId || !exchangeName) return { id, row: null, code: "bad_row" };
+  // WHY the exchange is required for every template except the two account emails: a missing exchange on any other row is a broken row.
+  const account = isAccountTemplate(template);
+  if (!toEmail || (!account && (!exchangeId || !exchangeName))) return { id, row: null, code: "bad_row" };
   return {
     id,
     code: "",
@@ -57,8 +60,8 @@ export function parseDueRow(raw: unknown): { id: string; row: DueRow | null; cod
       template,
       toEmail,
       toName: str(r.to_name),
-      exchangeId,
-      exchangeName,
+      exchangeId: exchangeId ?? "",
+      exchangeName: exchangeName ?? "",
       otherName: str(r.other_name),
       inviteToken: str(r.invite_token),
       toTimezone: str(r.to_timezone) ?? "UTC",
@@ -79,8 +82,41 @@ export function parseDueRow(raw: unknown): { id: string; row: DueRow | null; cod
       repairKind: str(r.repair_kind),
       // E14 only (slice 15): the "What's next" facts. A moment and two counts, never a name.
       nextStep: parseNextStep(r.next_step),
+      // E13 and E14 only (slice 16): the organiser deleted their account. E26 only: exchanges were handed over.
+      organiserLeftUnwrap: typeof r.organiser_left_unwrap === "boolean" ? r.organiser_left_unwrap : null,
+      handedOver: typeof r.handed_over === "boolean" ? r.handed_over : null,
+      exportFile: r.export_file ?? null,
     },
   };
+}
+
+// What an export may never contain (GC-027, AC-19, plan invariant 4). WHY a second scan here when the database test already pins it: this is
+// the last step before personal data leaves in an email, so a regression in get_data_export blocks the send instead of leaking. Key names only.
+const FORBIDDEN_EXPORT_KEY = /(assign|recipient|giver|mark|member|reserv|got_it|address)/i;
+
+function hasForbiddenKey(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasForbiddenKey);
+  if (typeof value !== "object" || value === null) return false;
+  return Object.entries(value).some(([key, inner]) => FORBIDDEN_EXPORT_KEY.test(key) || hasForbiddenKey(inner));
+}
+
+function toBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  // WHY chunks: one call with every byte can overflow the argument limit on a large file.
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+// E25's attachment (GC-027, BC5): `unwrap-data-YYYY-MM-DD.json`, the date being when the file was made. Null when the file is missing, is not
+// the object get_data_export returns, or holds a key it must never hold: the email is then not sent and the row keeps its retry.
+export function buildExportAttachment(raw: unknown): EmailAttachment | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const generated = (raw as Record<string, unknown>).generated_at;
+  const day = typeof generated === "string" ? generated.slice(0, 10) : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  if (hasForbiddenKey(raw)) return null;
+  return { filename: `unwrap-data-${day}.json`, content: toBase64(`${JSON.stringify(raw, null, 2)}\n`) };
 }
 
 export async function runSender(ports: Ports): Promise<RunSummary> {
@@ -101,9 +137,15 @@ export async function runSender(ports: Ports): Promise<RunSummary> {
       } catch {
         code = "render_failed";
       }
+      // E25 is only sent with its file: an email that says "attached" with nothing attached would be worse than a retry.
+      const attachment = parsed.row.template === "E25" ? buildExportAttachment(parsed.row.exportFile) : undefined;
       if (email) {
-        const outcome = await ports.send(parsed.id, parsed.row.toEmail, email);
-        code = outcome.ok ? null : outcome.code;
+        if (attachment === null) {
+          code = "export_failed";
+        } else {
+          const outcome = await ports.send(parsed.id, parsed.row.toEmail, email, attachment);
+          code = outcome.ok ? null : outcome.code;
+        }
       }
     }
     try {

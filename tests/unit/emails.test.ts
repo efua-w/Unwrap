@@ -8,14 +8,14 @@ import { cleanBaseUrl, exchangeLink, inviteLink, notificationsLink, participants
 import { renderEmail } from "../../supabase/functions/_shared/emails/render.ts";
 import { EMAIL_TEMPLATES, type EmailTemplate, type RenderInput } from "../../supabase/functions/_shared/emails/types.ts";
 import { bearerToken, secretsMatch } from "../../supabase/functions/send-emails/auth.ts";
-import { parseDueRow, runSender, type Ports } from "../../supabase/functions/send-emails/process.ts";
+import { buildExportAttachment, parseDueRow, runSender, type Ports } from "../../supabase/functions/send-emails/process.ts";
 
 const BASE = "https://unwrap.ink";
 const EX = "0b9d6e0e-6b4b-4a3c-9d57-1d3f6a1d2c11";
 const JOIN_BY = "2026-11-27T17:00:00Z";
 const TOKEN = "0123456789abcdef0123456789abcdef";
 
-const noOther = (t: EmailTemplate) => ["E09", "E12", "E15", "E21", "E23", "E24"].includes(t);
+const noOther = (t: EmailTemplate) => ["E09", "E12", "E15", "E21", "E23", "E24", "E25", "E26"].includes(t);
 const hasDetails = (t: EmailTemplate) => t === "E06" || t === "E19" || t === "E21" || t === "E22" || t === "E24";
 
 function input(template: EmailTemplate, over: Partial<RenderInput> = {}): RenderInput {
@@ -437,9 +437,9 @@ describe("E15, E23 and E24 (slice 12; boards Email-E15, -E23, -E24)", () => {
   });
 
   it("the codes match the database check on email_outbox.template", () => {
-    // WHY the later migration (slice 15): hand_over drops and recreates the constraint to add E14 (after E13 in cancel_exchange).
+    // WHY the later migration (slice 16): account_emails drops and recreates the constraint to add E25 and E26.
     // The last file that defines the constraint is the source of truth.
-    const sql = readFileSync("supabase/migrations/20261202080454_hand_over.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/20261205023408_account_emails.sql", "utf8");
     const check = /check \(template in \(([^)]*)\)\)/.exec(sql)?.[1] ?? "";
     const codes = [...check.matchAll(/'(E\d+)'/g)].map((m) => m[1]).sort();
     expect(codes).toEqual([...EMAIL_TEMPLATES].sort());
@@ -727,5 +727,157 @@ describe("E13, E14 and the E15 cancel line (GCO-013, GCO-014, slice 15; boards E
     expect(parseDueRow({ ...row, next_step: "x" }).row?.nextStep).toBeNull();
     expect(parseDueRow(row).row?.nextStep).toBeNull();
     for (const template of ["E13", "E14"]) expect(parseDueRow({ ...row, template }).code).toBe("");
+  });
+});
+
+describe("E25, E26 and the account-deletion variants of E13 and E14 (GC-027, GC-028, slice 16; boards Email-E25, Email-E26)", () => {
+  const exportJson = {
+    generated_at: "2026-12-06T09:30:00Z",
+    time_zone: "Africa/Lagos",
+    profile: { display_name: "Ada", email: "ada@example.test", joined_at: "2026-10-01T10:00:00Z" },
+    settings: { default_wishlist_visibility: "private", notify_names_drawn: true },
+    wishlists: [{ name: "Birthday", kind: "personal", visibility: "private", deleted: false, items: [{ name: "Kettle", priority: "most_wanted" }] }],
+    exchanges: [{ name: "Family", you_organise: false, status: "drawn", state: "active" }],
+  };
+  const row = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    template: "E25",
+    to_email: "ada@example.test",
+    to_name: "Ada Obi",
+    to_timezone: "Africa/Lagos",
+    exchange_id: null,
+    exchange_name: null,
+    attempts: 0,
+    export_file: exportJson,
+    ...over,
+  });
+
+  it("E25 follows the board with the file attached: no link, button or expiry (BC5)", () => {
+    const { subject, preview, html, text } = renderEmail(input("E25", { toName: "Ada Obi", exchangeId: "", exchangeName: "" }), BASE);
+    expect(subject).toBe("Your Unwrap data is ready");
+    expect(preview).toBe("Your copy is attached.");
+    expect(html).toContain("Hi Ada,");
+    expect(html).toContain("Your data is ready");
+    expect(html).toContain(
+      "Here&#39;s the copy of your data you asked for. It has your profile, account email, wishlists and items, and the exchanges you&#39;re in. It never includes who anyone drew.",
+    );
+    expect(html).toContain("It&#39;s attached to this email as a JSON file.");
+    expect(html).toContain("Didn&#39;t ask for this? Reply to this email and we&#39;ll look into it.");
+    expect(html).toContain("Thanks,");
+    expect(html).toContain("You&#39;re getting this because you asked for a copy of your Unwrap data.");
+    const body = html.replace(/href="https:\/\/fonts[^"]*"/, "");
+    for (const forbidden of ["Download my data", "download link", "7 days", "link_expiry", "Button not working", "href="]) {
+      expect(body).not.toContain(forbidden);
+      expect(text).not.toContain(forbidden);
+    }
+    expect(html).not.toContain("Manage email settings");
+  });
+
+  it("E26 follows the board, with the handed-over line only when it applies", () => {
+    const plain = renderEmail(input("E26", { toName: null, exchangeId: "", exchangeName: "" }), BASE);
+    expect(plain.subject).toBe("Your Unwrap account has been deleted");
+    expect(plain.preview).toBe("Thanks for being part of it.");
+    expect(plain.html).toContain("Your account is deleted");
+    expect(plain.html).toContain("Hi there,");
+    expect(plain.html).toContain("As you asked, we&#39;ve deleted your Unwrap account. Your profile, photo and wishlists are gone, and you can&#39;t log in any more.");
+    expect(plain.html).toContain("they&#39;ll see you as &quot;Former member&quot;");
+    expect(plain.html).toContain("All the best,");
+    expect(plain.html).toContain("You&#39;re getting this because you deleted your Unwrap account.");
+    expect(plain.html).not.toContain("new organisers");
+    expect(plain.html).not.toContain("Button not working");
+    const handed = renderEmail(input("E26", { toName: null, handedOver: true, exchangeId: "", exchangeName: "" }), BASE);
+    expect(handed.html).toContain("The exchanges you organised now have new organisers.");
+  });
+
+  it("E13 and E14 keep their wording and name nobody as the person who deleted their account", () => {
+    const e13 = renderEmail(input("E13", { organiserLeftUnwrap: true, otherName: "Former member" }), BASE);
+    expect(e13.html).toContain("The organiser of Family Christmas 2026 deleted their Unwrap account, so it has been cancelled.");
+    expect(e13.html).not.toContain("Former member");
+    expect(e13.html).toContain("There&#39;s nothing you need to do");
+    const e14 = renderEmail(input("E14", { organiserLeftUnwrap: true, otherName: "Former member" }), BASE);
+    expect(e14.html).toContain("The previous organiser of Family Christmas 2026 deleted their Unwrap account and chose you to take over.");
+    expect(e14.html).not.toContain("Former member");
+    expect(e14.html).toContain("Rather not organise it?");
+    // The ordinary wording is untouched.
+    expect(renderEmail(input("E13"), BASE).html).toContain("Chidi has cancelled Family Christmas 2026.");
+    expect(renderEmail(input("E14", { organiserLeftUnwrap: false }), BASE).html).toContain("Chidi has made you the organiser of Family Christmas 2026.");
+  });
+
+  it("the sender accepts an exchange-less row for E25 and E26 only", () => {
+    expect(parseDueRow(row("a")).row).toMatchObject({ template: "E25", exchangeId: "", exchangeName: "" });
+    expect(parseDueRow(row("b", { template: "E26", export_file: null })).row).toMatchObject({ template: "E26", exchangeId: "" });
+    // Every exchange template still refuses a missing exchange.
+    for (const template of EMAIL_TEMPLATES.filter((t) => t !== "E25" && t !== "E26")) {
+      const parsed = parseDueRow(row("c", { template, to_name: "Ada", other_name: "Chidi" }));
+      expect(parsed.row, template).toBeNull();
+      expect(parsed.code, template).toBe("bad_row");
+    }
+  });
+
+  it("parses the account-deletion flags", () => {
+    expect(parseDueRow(row("a", { template: "E13", exchange_id: EX, exchange_name: "X", organiser_left_unwrap: true, export_file: null })).row).toMatchObject({
+      organiserLeftUnwrap: true,
+    });
+    expect(parseDueRow(row("b", { template: "E26", handed_over: true, export_file: null })).row).toMatchObject({ handedOver: true });
+    expect(parseDueRow(row("c", { template: "E13", exchange_id: EX, exchange_name: "X", export_file: null })).row).toMatchObject({ organiserLeftUnwrap: null });
+  });
+
+  it("builds the attachment: unwrap-data-DATE.json, base64 of valid JSON, with no forbidden key", () => {
+    const attachment = buildExportAttachment(exportJson);
+    expect(attachment?.filename).toBe("unwrap-data-2026-12-06.json");
+    const decoded = JSON.parse(Buffer.from(attachment?.content ?? "", "base64").toString("utf8")) as Record<string, unknown>;
+    expect(decoded).toEqual(exportJson);
+    const keys: string[] = [];
+    const walk = (v: unknown) => {
+      if (Array.isArray(v)) v.forEach(walk);
+      else if (typeof v === "object" && v !== null)
+        for (const [k, inner] of Object.entries(v)) {
+          keys.push(k);
+          walk(inner);
+        }
+    };
+    walk(decoded);
+    expect(keys.filter((k) => /assign|recipient|giver|mark|member|reserv|got_it|address/i.test(k))).toEqual([]);
+  });
+
+  it("keeps non-ASCII text intact in the attachment", () => {
+    const attachment = buildExportAttachment({ ...exportJson, profile: { ...exportJson.profile, display_name: "Ọlá Adéwálé 🎁" } });
+    const decoded = JSON.parse(Buffer.from(attachment?.content ?? "", "base64").toString("utf8")) as { profile: { display_name: string } };
+    expect(decoded.profile.display_name).toBe("Ọlá Adéwálé 🎁");
+  });
+
+  it("refuses a file that is missing, malformed, undated or holds a forbidden key", () => {
+    expect(buildExportAttachment(null)).toBeNull();
+    expect(buildExportAttachment([])).toBeNull();
+    expect(buildExportAttachment({ ...exportJson, generated_at: "yesterday" })).toBeNull();
+    expect(buildExportAttachment({ ...exportJson, assignments: [] })).toBeNull();
+    expect(buildExportAttachment({ ...exportJson, exchanges: [{ name: "X", recipient: "Ada" }] })).toBeNull();
+    expect(buildExportAttachment({ ...exportJson, wishlists: [{ items: [{ got_it: true }] }] })).toBeNull();
+  });
+
+  it("a run sends E25 with its attachment, E26 without one, and does not send an E25 with no file", async () => {
+    const sends: Array<{ id: string; filename: string | null }> = [];
+    const marks: Array<[string, string | null]> = [];
+    const summary = await runSender({
+      appBaseUrl: BASE,
+      claim: async () => [row("a"), row("b", { template: "E26", export_file: null }), row("c", { export_file: null })],
+      mark: async (id, code) => {
+        marks.push([id, code]);
+      },
+      send: async (id, _to, _email, attachment) => {
+        sends.push({ id, filename: attachment?.filename ?? null });
+        return { ok: true };
+      },
+    });
+    expect(summary).toEqual({ claimed: 3, sent: 2, failed: 1 });
+    expect(sends).toEqual([
+      { id: "a", filename: "unwrap-data-2026-12-06.json" },
+      { id: "b", filename: null },
+    ]);
+    expect(marks).toEqual([
+      ["a", null],
+      ["b", null],
+      ["c", "export_failed"],
+    ]);
   });
 });

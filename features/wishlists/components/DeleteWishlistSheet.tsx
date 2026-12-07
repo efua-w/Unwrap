@@ -7,11 +7,12 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { deleteWishlist } from "../actions";
-import { quoted, WISHLIST_COPY } from "../copy";
+import { DELETE_ATTACHED_COPY, quoted, WISHLIST_COPY } from "../copy";
 import type { OwnerWishlist } from "../types";
 
-// GC-019 delete / S24. Boards: Wishlist-List-delete, -deletebusy, -deleteoffline. A list that is in
-// an exchange gets the GC-030 confirmation in slice 16; no list can be attached before slice 5.
+// GC-019 delete / S24. Boards: Wishlist-List-delete, -deletebusy, -deleteoffline. A list that is in an exchange gets the
+// GC-030 confirmation (board Wishlist-List-deleteattached): it names every exchange and says the items stay. A list with no
+// items is detached by the delete itself, which the empty variant says (no board: docs/copy-pending.md).
 const COPY = {
   title: (name: string) => `Delete ${quoted(name)}?`,
   // Owner 2026-11-05 (Q6): a Private list gets the first sentence only.
@@ -26,14 +27,27 @@ type Props = {
   open: boolean;
   onClose: () => void;
   list: OwnerWishlist;
+  /** Names of the live exchanges this list is in, from the database (owner only). Empty: not attached. */
+  exchanges: readonly string[];
+  /** Live items on the list: with items the list is kept for the exchanges, without any it is taken out of them. */
+  itemCount: number;
   onDeleted: () => void;
 };
 
-export function DeleteWishlistSheet({ open, onClose, list, onDeleted }: Props) {
+export function DeleteWishlistSheet({ open, onClose, list, exchanges, itemCount, onDeleted }: Props) {
   const router = useRouter();
   const { online, reportNetworkError } = useNetworkStatus();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  // WHY the link sentence stays in every variant: anyone holding the link will see that the list is gone, attached or not.
+  const lead =
+    exchanges.length === 0
+      ? COPY.body
+      : itemCount === 0
+        ? DELETE_ATTACHED_COPY.noItems(exchanges)
+        : DELETE_ATTACHED_COPY.withItems(itemCount, exchanges);
+  const description = list.visibility === "link" ? `${lead} ${COPY.bodyLink}` : lead;
 
   async function handleDelete() {
     if (busy || !online) return;
@@ -62,7 +76,7 @@ export function DeleteWishlistSheet({ open, onClose, list, onDeleted }: Props) {
       onClose={onClose}
       variant="destructive"
       title={COPY.title(list.name)}
-      description={list.visibility === "link" ? `${COPY.body} ${COPY.bodyLink}` : COPY.body}
+      description={description}
       busy={busy}
       footer={
         <>

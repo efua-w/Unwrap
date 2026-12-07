@@ -16,8 +16,9 @@ export default async function NotificationsPage() {
   } catch {
     initial = null;
   }
+  // Board Acc-Notif-default: the back label is "Go back".
   return (
-    <AppShell profile={{ name: profile.displayName }} hideTabs back={{ label: "Back", href: "/profile" }}>
+    <AppShell profile={{ name: profile.displayName }} hideTabs back={{ label: "Go back", href: "/profile" }}>
       <div className="flex flex-col gap-32 md:max-w-dialog">
         <header className="flex flex-col gap-8">
           <h1 className="text-heading-1">{NOTIFICATION_COPY.title}</h1>
