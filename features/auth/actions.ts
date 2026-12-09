@@ -1,7 +1,9 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { accountStatusFrom, type AccountStatus } from "@/lib/auth/account-status";
+import { verifyTurnstileToken } from "@/lib/auth/turnstile-verify";
 import { normaliseDisplayName } from "@/lib/auth/display-name";
 import { isPlausibleEmail, normaliseEmail } from "@/lib/auth/email";
 import { inviteTokenFromNext } from "@/lib/auth/invite-path";
@@ -24,13 +26,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 // Sign up (GC-003, open item 36, owner decision 2026-11-04): does this address have a confirmed
 // account? Only a confirmed one gets "Account exists"; an abandoned, unconfirmed sign-up carries on
-// as a sign-up. The answer is one of three words, never the user record. Account enumeration is
-// accepted by the owner (R1-4); this adds no rate limit of its own (open item 29 covers CAPTCHA).
-export async function checkAccountStatus(input: unknown): Promise<AccountStatus> {
+// as a sign-up. The answer is one of three words, never the user record.
+// WHY the Turnstile check (progress item 29): this is the silent, unthrottled account-existence
+// lookup, and it is a Server Action, not a Supabase Auth endpoint, so Supabase's native CAPTCHA
+// cannot guard it. A bad or missing token returns "unknown" without the admin lookup, so Sign up
+// falls back to its browser-only check and no bot can enumerate accounts through it.
+export async function checkAccountStatus(input: unknown, captchaToken: unknown): Promise<AccountStatus> {
   if (typeof input !== "string") return "unknown";
   const email = normaliseEmail(input);
   // WHY the backslash: it is the LIKE escape in the Auth server's filter, so the match could miss.
   if (!isPlausibleEmail(email) || email.includes("\\")) return "unknown";
+
+  const token = typeof captchaToken === "string" ? captchaToken : null;
+  const h = await headers();
+  const remoteIp = h.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+  if (!(await verifyTurnstileToken(token, remoteIp))) return "unknown";
+
   const found = await findAuthUsersByEmail(email);
   if (!found) return "unknown";
   return accountStatusFrom(email, found.users, found.total);

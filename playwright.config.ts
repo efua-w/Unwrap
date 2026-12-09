@@ -36,6 +36,14 @@ export default defineConfig({
     timeout: 120_000,
     // The dev server needs SUPABASE_SECRET_KEY too: Sign up's server-only account check uses it
     // (owner decision 2026-11-04, open item 36). Next reads it from .env.local, or from CI's env.
+    // WHY Turnstile testing keys (item 29): Cloudflare's always-pass keys make the widget solve
+    // invisibly and siteverify return success, so the auth specs stay deterministic. These are
+    // Cloudflare's public, documented test keys — never the real site or secret key.
+    env: {
+      ...process.env,
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+      TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+    },
   },
   // One project per width (tests/e2e/viewports.ts), plus the signed-in spec in a project of its own.
   projects: [

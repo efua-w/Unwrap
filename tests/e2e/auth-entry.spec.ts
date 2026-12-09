@@ -9,6 +9,7 @@ import {
   VERIFY_WRONG,
   seedVerifyState,
   stubAuth,
+  stubTurnstile,
 } from "./fixtures/auth";
 
 // Slice 1 entry screens that need no database and no email provider: every Supabase auth call from
@@ -31,6 +32,13 @@ async function waitForHydration(page: Page) {
 // compile and can outlast the 10s URL check. Compile every entry route once before the tests run.
 test.beforeAll(async ({ request }) => {
   for (const path of ["/signup", "/login", "/verify"]) await request.get(path);
+});
+
+// WHY (item 29): the captcha-gated forms (Sign up, Log in, Verify resend) mount the Turnstile widget.
+// Stub its script on every test so the real Cloudflare iframe never loads — it would otherwise keep
+// the page from going network-idle and solve on its own clock. Registered before any goto.
+test.beforeEach(async ({ page }) => {
+  await stubTurnstile(page);
 });
 
 async function open(page: Page, path: string) {
