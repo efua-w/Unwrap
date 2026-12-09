@@ -8,7 +8,8 @@ async function openComponents(page: Page) {
   await page.goto("/dev/components");
   // WHY: the toast region only becomes :popover-open in a client effect, so this means React has hydrated.
   await expect(page.locator("[popover]:popover-open")).toBeAttached();
-  await page.waitForLoadState("networkidle");
+  // WHY no waitForLoadState("networkidle"): the line above already proves hydration, and `next dev` keeps an HMR
+  // socket open, so the network is never idle. That wait timed out at random widths and made every gallery test flaky.
 }
 
 // The cookie is stored URL-encoded.
@@ -298,5 +299,105 @@ test.describe("AC-22 keyboard focus", () => {
     }
     expect(visited, "should have visited the whole gallery, not stopped at the bound").toBeGreaterThan(20);
     expect(visited).toBeLessThan(MAX_TABS);
+  });
+});
+
+// GC-006 states 9 and 10: PromptCard. The link and Dismiss are separate targets; Dismiss hides the card and it stays hidden.
+test.describe("GC-006 PromptCard", () => {
+  test("link and Dismiss are siblings, Dismiss works from the keyboard and is remembered", async ({ page }) => {
+    await openComponents(page);
+    const card = page.getByText("Gallery copy: a nudge that can be dismissed.").locator("xpath=ancestor::div[contains(@class,'rounded-2xl')][1]");
+    await expect(card).toBeVisible();
+    await expect(card.locator("a button, button a")).toHaveCount(0);
+    await expect(card.getByRole("link", { name: "Gallery link" })).toBeVisible();
+    await card.getByRole("link", { name: "Gallery link" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(card.getByRole("button", { name: "Dismiss" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Gallery copy: a nudge that can be dismissed.")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText("Gallery copy: a quiet nudge.")).toBeVisible();
+    await expect(page.getByText("Gallery copy: a nudge that can be dismissed.")).toHaveCount(0);
+  });
+});
+
+// GC-006: ListRow trailing slot and the shrinking ActionCard tray (AC-22, AC-24).
+test.describe("GC-006 ListRow trailing and ActionCard tray", () => {
+  test("a ListRow shows its trailing date; a pending row has no link", async ({ page }) => {
+    await openComponents(page);
+    await expect(page.getByRole("link", { name: /Office Secret Santa/ })).toContainText("Gifts 19 Dec");
+    await expect(page.getByRole("listitem").filter({ hasText: "Request sent. Waiting for Ngozi" }).getByRole("link")).toHaveCount(0);
+  });
+
+  test.describe("at 390", () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    const tray = (page: Page) => page.getByRole("complementary", { name: "Needs you (tray)" });
+
+    test("shrinks to its button on a scroll down and comes back on a scroll up", async ({ page }) => {
+      await openComponents(page);
+      await tray(page).scrollIntoViewIfNeeded();
+      const title = tray(page).getByText("Names are drawn for Family Christmas");
+      // WHY a scroll up first: scrollIntoViewIfNeeded is itself a long scroll down, so once the page has hydrated the tray has
+      // (correctly) shrunk by the time the next line runs. Whether it had depends on hydration timing, which made this test
+      // flaky. Scrolling up 24 or more is the specified way back to full size and makes the start state the same every run.
+      await page.mouse.wheel(0, -100);
+      await expect(title).toBeVisible();
+      await page.mouse.wheel(0, 400);
+      await expect(title).toBeHidden();
+      const button = tray(page).getByRole("button", { name: "Reveal who you got" });
+      await expect(button).toBeVisible();
+      await page.mouse.wheel(0, -200);
+      await expect(title).toBeVisible();
+    });
+
+    // T1-5: collapsing shortens the page, so near the end the browser clamps the scroll back into the bottom zone. The tray must settle
+    // there, not shrink and grow on its own.
+    test("scrolling down to the very bottom settles: the tray does not flicker", async ({ page }) => {
+      await openComponents(page);
+      await tray(page).scrollIntoViewIfNeeded();
+      await page.evaluate(() => {
+        const el = document.querySelector("aside[aria-label='Needs you (tray)']");
+        const w = window as unknown as { __flips: number };
+        w.__flips = 0;
+        if (el) new MutationObserver(() => (w.__flips += 1)).observe(el, { attributes: true, attributeFilter: ["data-collapsed"] });
+      });
+      for (let i = 0; i < 400; i++) {
+        const atEnd = await page.evaluate(() => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1);
+        if (atEnd) break;
+        await page.mouse.wheel(0, 30);
+        await page.waitForTimeout(40);
+      }
+      const flips = () => page.evaluate(() => (window as unknown as { __flips: number }).__flips);
+      await page.waitForTimeout(800);
+      const settled = await flips();
+      await page.waitForTimeout(1200);
+      expect(await flips(), "no change of state once the scroll has stopped").toBe(settled);
+      expect(settled, "a bounded number of changes on the way down").toBeLessThanOrEqual(2);
+    });
+
+    test("focus inside keeps it expanded", async ({ page }) => {
+      await openComponents(page);
+      await tray(page).scrollIntoViewIfNeeded();
+      await tray(page).getByRole("button", { name: "Reveal who you got" }).focus();
+      await page.mouse.wheel(0, 400);
+      await expect(tray(page).getByText("Names are drawn for Family Christmas")).toBeVisible();
+    });
+
+    test("reduced motion: no transition", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await openComponents(page);
+      const duration = await tray(page).evaluate((el) => getComputedStyle(el).transitionDuration);
+      expect(duration).toBe("0s");
+    });
+  });
+
+  test.describe("at 1440", () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+    test("the tray is hidden and nothing collapses", async ({ page }) => {
+      await openComponents(page);
+      await expect(page.getByRole("complementary", { name: "Needs you (tray)" })).toBeHidden();
+      await expect(page.getByRole("complementary", { name: "Needs you (banner)" })).toContainText("Names are drawn for Office Secret Santa");
+    });
   });
 });

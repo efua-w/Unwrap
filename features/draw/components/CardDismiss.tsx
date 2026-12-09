@@ -26,11 +26,15 @@ export function CardGate({ cardKey, children }: { cardKey: string; children: Rea
 }
 
 // The close control at the far right of the banner (a sibling of the action, never inside it).
-export function CardDismissButton({ cardKey }: { cardKey: string }) {
+// WHY `focusId`: a dismissed card takes the focused button with it, so a caller that has a heading to land on names it (WCAG 2.4.3).
+export function CardDismissButton({ cardKey, focusId }: { cardKey: string; focusId?: string }) {
   return (
     <button
       type="button"
-      onClick={() => dismissCard(deviceStore(), cardKey)}
+      onClick={() => {
+        dismissCard(deviceStore(), cardKey);
+        if (focusId) document.getElementById(focusId)?.focus();
+      }}
       className="flex size-touch-target shrink-0 cursor-pointer items-center justify-center rounded-full text-text-secondary hover:bg-surface-brand-muted focus-ring"
     >
       <Icon icon={X} size="md" />

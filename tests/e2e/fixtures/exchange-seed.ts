@@ -134,3 +134,20 @@ export async function attachWishlist(exchangeId: string, person: Person) {
     .eq("user_id", person.id);
   if (error) throw new Error(`attachWishlist attach failed: ${error.message}`);
 }
+
+// A finished exchange, as if the organiser had completed it (GC-006 state 10). WHY the join-by and the gift day move together: the
+// table keeps the gift day after the join-by day. The gift day is fixed text so a spec can read the exact "Complete." line.
+export async function completeExchange(exchangeId: string, giftDay: string) {
+  const joinBy = new Date(`${giftDay}T00:00:00Z`).getTime() - 10 * 86_400_000;
+  const { error } = await adminClient()
+    .from("exchanges")
+    .update({ join_by_at: new Date(joinBy).toISOString(), gift_day: giftDay, completed_at: new Date().toISOString() })
+    .eq("id", exchangeId);
+  if (error) throw new Error(`completeExchange failed: ${error.message}`);
+}
+
+// One wishlist that belongs to the person and is attached to nothing. deleteTestUser removes it with its owner.
+export async function addWishlist(person: Person, name: string) {
+  const { error } = await adminClient().from("wishlists").insert({ owner_id: person.id, name });
+  if (error) throw new Error(`addWishlist failed: ${error.message}`);
+}
