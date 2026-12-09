@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AuthFrame } from "@/components/auth/AuthFrame";
+import { Turnstile, type TurnstileHandle } from "@/components/auth/Turnstile";
 import { useNetworkStatus } from "@/components/layout/NetworkStatusProvider";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -41,6 +42,8 @@ export function SignupForm({ next, banner }: { next?: string; banner?: ReactNode
   const [exists, setExists] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
+  const [captchaReady, setCaptchaReady] = useState(false);
+  const turnstile = useRef<TurnstileHandle>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
 
   const focusField = (name: string) =>
@@ -66,17 +69,23 @@ export function SignupForm({ next, banner }: { next?: string; banner?: ReactNode
 
     setBusy(true);
     try {
+      // WHY a fresh token per protected call (item 29): Turnstile tokens are single-use, and Sign up
+      // makes up to two (the account check, then a code send). Each getToken resets and re-solves.
+      const checkToken = await turnstile.current?.getToken();
+      if (!checkToken) return setNotice("failed");
       // Open item 36 (owner decision 2026-11-04): the server says whether the address has a
       // confirmed account. No account, or an abandoned unconfirmed one, goes straight to the
       // sign-up code (E01), so an unconfirmed account never gets a log-in code or "Account exists".
-      const status = await checkAccountStatus(address).catch((): AccountStatus => "unknown");
+      const status = await checkAccountStatus(address, checkToken).catch((): AccountStatus => "unknown");
       if (status !== "not-confirmed") {
         // WHY a log-in code with sign-ups off for a confirmed account (R1-4, accepted): Supabase
         // answers a sign-up for an existing address with a log-in code and no error, so this call
         // both sends that code and confirms the account. It is also the fallback when the server
         // could not check ("unknown"): success means an account exists, "no account" means create
         // one. Account enumeration is accepted by the owner (planner Q3, designs S03/S04).
-        const probe = await sendLoginCode(address);
+        const probeToken = await turnstile.current?.getToken();
+        if (!probeToken) return setNotice("failed");
+        const probe = await sendLoginCode(address, probeToken);
         if (probe.ok) {
           await rememberCodeSent({ email: address, flow: "login", next });
           setExists(true);
@@ -88,7 +97,9 @@ export function SignupForm({ next, banner }: { next?: string; banner?: ReactNode
         if (probe.kind !== "no-account") return setNotice("failed");
       }
 
-      const sent = await sendSignupCode(address, name);
+      const signupToken = await turnstile.current?.getToken();
+      if (!signupToken) return setNotice("failed");
+      const sent = await sendSignupCode(address, name, signupToken);
       if (!sent.ok) {
         if (sent.kind === "network") return reportNetworkError();
         return setNotice(sent.kind === "rate-limited" ? "limited" : "failed");
@@ -121,7 +132,7 @@ export function SignupForm({ next, banner }: { next?: string; banner?: ReactNode
     </>
   ) : (
     <>
-      <Button type="submit" fullWidth busy={busy} disabled={!online || notice === "limited"}>
+      <Button type="submit" fullWidth busy={busy} disabled={!online || !captchaReady || notice === "limited"}>
         Continue
       </Button>
       <Button variant="text" fullWidth href={loginHref} disabled={busy}>
@@ -172,6 +183,7 @@ export function SignupForm({ next, banner }: { next?: string; banner?: ReactNode
           }}
         />
       </div>
+      <Turnstile ref={turnstile} onReadyChange={setCaptchaReady} />
       {notice ? (
         <Alert
           variant="error"

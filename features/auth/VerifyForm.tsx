@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthFrame } from "@/components/auth/AuthFrame";
+import { Turnstile, type TurnstileHandle } from "@/components/auth/Turnstile";
 import { useNetworkStatus } from "@/components/layout/NetworkStatusProvider";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -54,6 +55,7 @@ export function VerifyForm({ initial, banner }: { initial: VerifyState | null; b
   const [notice, setNotice] = useState<Notice>(null);
   const [resending, setResending] = useState(false);
   const now = useNow();
+  const turnstile = useRef<TurnstileHandle>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   // WHY a flag and an effect: after a wrong code or a resend the field is re-enabled by the next
   // render, and a disabled field cannot take focus, so focus is moved once that render is done.
@@ -144,11 +146,14 @@ export function VerifyForm({ initial, banner }: { initial: VerifyState | null; b
     setResending(true);
     setNotice(null);
     try {
+      // WHY (item 29): a fresh Turnstile token for the resend, exactly like the first send.
+      const token = await turnstile.current?.getToken();
+      if (!token) return setNotice("failed");
       // A sign-up code is sent again with the account's name; a log-in code never creates anyone.
       const result =
         state.flow === "signup" && state.firstName
-          ? await sendSignupCode(state.email, state.firstName)
-          : await sendLoginCode(state.email);
+          ? await sendSignupCode(state.email, state.firstName, token)
+          : await sendLoginCode(state.email, token);
       if (!result.ok) {
         if (result.kind === "network") return reportNetworkError();
         return setNotice(result.kind === "rate-limited" ? "limited" : "failed");
@@ -221,6 +226,7 @@ export function VerifyForm({ initial, banner }: { initial: VerifyState | null; b
             autoFocus
             inputRef={inputRef}
           />
+          <Turnstile ref={turnstile} />
           <div className="flex flex-wrap items-center gap-x-24 gap-y-4">
             {locked ? null : remaining === null ? (
               <span className="min-h-touch-target" />

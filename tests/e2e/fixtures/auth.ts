@@ -366,3 +366,41 @@ export async function stubAuth(
   });
   return calls;
 }
+
+// WHY (progress item 29): the real Cloudflare Turnstile script loads an iframe that keeps the page
+// from ever going network-idle (so `networkidle` waits and full-page screenshots hang) and solves on
+// its own clock (flaky 18-25s waits). In e2e we swap it for a stub that renders nothing and returns a
+// fixed token at once, so the captcha-gated forms behave deterministically. The OTP endpoint is
+// already stubbed, so the token's value is never checked; checkAccountStatus runs against the real
+// dev server with the always-pass testing secret (see playwright.config.ts).
+// WHY one shared callback, id-agnostic: React StrictMode remounts the widget in dev, so the id the
+// library resets is not always the one a given render registered. Tracking only the latest callback
+// and firing it on every render/reset/execute makes the token arrive no matter the remount order,
+// which a per-id map does not (it would skip a reset for an id that remount had removed, hanging
+// getToken until its timeout).
+const TURNSTILE_STUB_SCRIPT = `(() => {
+  var callback = null;
+  var fire = function () {
+    var cb = callback;
+    setTimeout(function () { if (typeof cb === "function") cb("test-captcha-token"); }, 0);
+  };
+  var n = 0;
+  window.turnstile = {
+    ready: function (cb) { if (typeof cb === "function") cb(); },
+    render: function (container, opts) { callback = opts && opts.callback; fire(); return "tw-stub-" + (++n); },
+    reset: function () { fire(); },
+    execute: function () { fire(); },
+    remove: function () {},
+    getResponse: function () { return "test-captcha-token"; },
+    isExpired: function () { return false; },
+  };
+  if (typeof window.onloadTurnstileCallback === "function") window.onloadTurnstileCallback();
+})();`;
+
+// Replaces the Cloudflare Turnstile script for every test that renders a captcha-gated form. Safe to
+// apply to tests that render no form: the script is simply never requested.
+export async function stubTurnstile(page: Page): Promise<void> {
+  await page.route(/challenges\.cloudflare(?:-cn)?\.com\/turnstile\/v0\/api\.js/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/javascript", body: TURNSTILE_STUB_SCRIPT }),
+  );
+}
