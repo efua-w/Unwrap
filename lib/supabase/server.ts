@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "./database.types";
+import { requestHost } from "@/lib/site-origins-server";
+import { authCookieOptions, hostnameOf } from "./cookie-options";
 import { getSupabaseEnv } from "./env";
 
 // Supabase client for Server Components and Server Actions. It uses the signed-in person's
@@ -9,7 +11,9 @@ import { getSupabaseEnv } from "./env";
 export async function createClient() {
   const store = await cookies();
   const { url, publishableKey } = getSupabaseEnv();
+  const cookieOptions = authCookieOptions(hostnameOf(await requestHost()));
   return createServerClient<Database>(url, publishableKey, {
+    cookieOptions,
     cookies: {
       getAll: () => store.getAll(),
       setAll(cookiesToSet) {

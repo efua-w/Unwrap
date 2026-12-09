@@ -27,7 +27,7 @@ Limits: at most **100 people** per exchange (this is GCO-005's invite limit and 
 
 ## 3. Routes
 
-Approved with this plan. Sheets and dialogs are client overlays on their parent route. There are **no custom API routes**: reads happen in Server Components and every write, including Reveal and link preview, is a Server Action.
+Approved with this plan. Sheets and dialogs are client overlays on their parent route. **Two domains (owner decision 2026-12-09):** `unwrap.ink` (`MAIN_ORIGIN`) serves `/`, `/login`, `/signup`, `/verify`; `app.unwrap.ink` (`APP_ORIGIN`) serves everything else, including the public `/i/*` and `/w/*`. A request on the wrong domain is redirected (307) to the right one by `proxy.ts`. With either origin unset there is one host and no routing (localhost, phone testing, deploy previews). **Constraint:** an app route must never carry a dot in its last segment; such paths are treated as files and served on whichever host asks, silently, because the session cookie is shared. There are **no custom API routes**: reads happen in Server Components and every write, including Reveal and link preview, is a Server Action.
 
 | Route | Access | Stories |
 |---|---|---|
@@ -109,6 +109,7 @@ Glossary: host = organiser; reservation = got-it mark; wish list = wishlist.
 
 - Supabase Auth email OTP only: 6 digits, 10-minute expiry, code-only email. **Custom SMTP through Resend and tuned OTP rate limits are set up in slice 1**, because Supabase's built-in email sending is too rate-limited for real users. No phone or SMS login in v1, no social sign-in, no passwords.
 - Next 16 `proxy.ts` refreshes the session. Verify state (email, invite context, cooldown) persists mainly in a short-lived cookie, with `localStorage` as a backup, because WhatsApp's in-app browser may clear storage. Cleared on success. Deep links kept in a sanitised `next`.
+- **Two domains, one session (2026-12-09):** the session cookie is renamed `uw-auth` and set on `Domain=unwrap.ink` (`NEXT_PUBLIC_AUTH_COOKIE_DOMAIN`), so it is shared by `unwrap.ink` and `app.unwrap.ink`; hosts outside that domain keep a host-only cookie. The three Supabase clients share `lib/supabase/cookie-options.ts`. `proxy.ts` routes by host first (`lib/site-origins.ts`) and never redirects non-GET/HEAD requests. Redirect target origins come only from `MAIN_ORIGIN`/`APP_ORIGIN`, never from `Host`, `x-forwarded-host` or `next`; `next` stays a same-site path. Verify (main) sends the person to the app after the session cookie is written; Log out and account deletion return to Landing on main; signed-out app pages go to Log in on main. Auth stays the 6-digit code; no callback route. Everyone signs in once more after launch (old `sb-*` cookies are ignored). **Standing constraint:** every host under the cookie domain receives a JS-readable session cookie (not httpOnly), so never point a subdomain of it at a third party.
 - Roles to test: visitor, signed-in outsider, requester, member taking part, organiser taking part, organiser just organising, giver, receiver, former member, anonymised user.
 - **Authorisation lives only in the database** (RLS and definer functions). Server Actions parse input and call the database; they don't repeat permission checks. Request handlers use the user's session; the service role is only for the email worker and the scheduled job.
 
@@ -172,7 +173,7 @@ Tests that expect a refused read check for `insufficient_privilege`, not zero ro
 - **Mobile layout:** viewport meta with `interactive-widget=resizes-content`; `dvh` units; the tab bar is hidden on form pages and inside sheets; the main action is pinned above the keyboard; the action tray shrinks on scroll. Reveal and celebration motion respect `prefers-reduced-motion`.
 - **Offline:** the banner shows when `navigator.onLine` is false **or** a request fails with a network error, and clears on the next success.
 - **Tests:** pgTAP via `supabase test db` (local stack, Docker); Vitest for pure functions; Playwright end-to-end with seeded users per role at 390, 768 and 1440 wide, with `@axe-core/playwright` accessibility checks. 768 is judged against the mobile designs. Screenshot tests compare against earlier app screenshots; the first baselines are approved by hand against the canvases.
-- **Hosting:** Vercel; a local Supabase stack plus one staging project. Supabase branch databases (a paid feature) are deferred. Error monitoring later, ask first.
+- **Hosting:** Netlify (one site: primary domain `unwrap.ink`, alias `app.unwrap.ink`; owner decision 2026-12-09); a local Supabase stack plus one staging project. Supabase branch databases (a paid feature) are deferred. Error monitoring later, ask first.
 
 ## 9. Folder structure
 
@@ -238,6 +239,8 @@ Each slice: branch `slice-<n>-<topic>`, handoff log `docs/tasks/slice-<n>.md`, p
 Not in v1 (do not build): phone/SMS login and phone numbers, invite QR code, hint requests (GC-016), web push, SMS/WhatsApp sending, wishlist dates, claim-an-item mode, switch account, swipe-to-close sheets.
 
 ## Revision log
+
+**2026-12-09 (decided by the owner):** two domains, `unwrap.ink` for Landing, Log in, Sign up and Verify and `app.unwrap.ink` for the app, one shared session cookie; hosting is Netlify, not Vercel. See §3, §6 and §8.
 
 **2026-11-09 (decided by Tobechukwu Olih):**
 

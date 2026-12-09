@@ -1,9 +1,10 @@
 import "server-only";
 import { headers } from "next/headers";
 
-// The address share links are built on (GC-022). WHY a server-only environment variable and no
-// hard-coded domain: the production domain is not decided (open item), and every environment
-// (local, preview, production) needs its own. WHY the request-host fallback is dev only: a Host
+// The address share links are built on (GC-022). With two domains (2026-12-09) SITE_URL is the app
+// origin, because /i/* and /w/* live there. WHY a server-only environment variable and no hard-coded
+// domain: every environment (local, preview, production) needs its own. WHY the request-host
+// fallback is dev only: a Host
 // header is attacker-controlled, so in production it must never decide the origin of a link a
 // person then sends to others.
 function clean(raw: string): string | null {

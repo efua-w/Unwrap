@@ -10,6 +10,7 @@ import {
   signInThroughVerify,
   uniqueEmail,
 } from "./fixtures/auth";
+import { AUTH_COOKIE_NAME } from "../../lib/supabase/cookie-options";
 import { VIEWPORTS } from "./viewports";
 
 // Slice 1, signed in. These need a Supabase project with the profiles_user_settings migration
@@ -177,7 +178,7 @@ for (const { name: width, viewport } of VIEWPORTS) {
           await expect(a).toHaveURL(/\/$/);
           expect(await a.evaluate(() => window.localStorage.getItem("uw_verify"))).toBeNull();
           await expect(a.getByRole("heading", { level: 1, name: "Secret Santa, without the spreadsheet." })).toBeVisible();
-          expect((await contextA.cookies()).filter((c) => c.name.startsWith("sb-") && c.value !== "")).toHaveLength(0);
+          expect((await contextA.cookies()).filter((c) => (c.name === AUTH_COOKIE_NAME || c.name.startsWith(`${AUTH_COOKIE_NAME}.`)) && c.value !== "")).toHaveLength(0);
           await a.goto("/home");
           await expect(a).toHaveURL(/\/login\?next=%2Fhome$/);
 

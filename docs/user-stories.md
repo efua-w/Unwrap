@@ -27,6 +27,7 @@ Each decision below is rewritten into the stories it affects, which carry an **U
 | Invite page after an early draw (2026-11-23) | An exchange closed by the draw reports the draw day as the day joining closed, not the join-by date. | GC-002, GCO-011 |
 | Recipient wishlist and got-it marks (2026-11-23) | Owner accepted Q1 to Q9 as recommended and decided four board conflicts. The schema is approved (`private.gift_marks`, `open_recipient_list`, `set_gift_mark`, `detach_wishlist`, a state check on `get_my_recipient`, attach and ideas after the draw). The list is at `/exchanges/[id]/recipient`: giver-only, after the reveal, while names are drawn or after the gift day; refused once the exchange is complete or cancelled. The recipient's name and items are never in the page the server sends, and the loading state has a neutral heading with no name. A device that has hidden the person shows "Hidden on this device" with Show, which goes to Reveal, and loads nothing. The hint on the list and the item sheet reads "Only you can see what you mark. {first} never will." (Reveal keeps "Only you can see this. {first} never will."). "Over budget" is a trailing badge on the row, one badge per row, in the order You got this, Over budget, Updated; the budget note is in range form. "Updated" means changed since you last opened the list. The no-list body reads "The budget is your best guide for now." (the board's reminder clause is dropped because nudges are refused after the draw). The revealed card on the exchange page has no Dismiss. After the draw a list can be attached only when nothing is attached, and "Remove wishlist…" is for personal lists only (ideas are removed item by item). Decided by Tobechukwu Olih. | GC-010, GC-013, GC-014, GC-015 |
 | Account, export and delete (2026-12-06) | Owner answered Q1 to Q16, D1 to D3 and BC1 to BC6 (2026-12-05 and 2026-12-06). Deleting an account anonymises the profile and removes the login in one transaction, with a picker per organised exchange in the same sheet (this overrides the design's "choose a new organiser, then come back" flow). The data export is an emailed JSON attachment, not a download link, and includes the account email. The display name limit stays 50. No phone anywhere. Profile photos wait for slice 17. | GC-024, GC-025, GC-027, GC-028, GC-030 |
+| Two domains (2026-12-09) | Decided by the owner. The main website `unwrap.ink` serves Landing, Log in, Sign up and Verify; the app is on `app.unwrap.ink`, including the public invite and share pages (`/i/*`, `/w/*`). After Verify the person lands on the app already signed in, with no second log-in (one shared session). A signed-out visitor to an app page goes to Log in on the main site. Log out and deleting an account return to Landing on the main site. Everyone signs in once more after launch (accepted). Sign-in stays the 6-digit email code. Hosting is Netlify. | GC-001, GC-002, GC-003, GC-004, GC-023, GC-024, GC-028 |
 
 ## What changed in v1.1
 
@@ -96,6 +97,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 ### GC-001 · Entry: Landing
 
+**Updated 2026-12-09 (decided by the owner), two domains:** Landing is on the main website (`unwrap.ink`). Get started and Log in go to Sign up and Log in on the main site. A person who opens Landing on the app domain is sent to the main website.
+
 **Updated 2026-11-04 (Tobechukwu Olih):** the Landing copy follows the design board, and the Content lines below are changed to match (full stop after "spreadsheet"; "Only you see who you got. Not even the organiser."). Slice 1 built it as a static page.
 
 **As Participant, I want to** understand what Unwrap is before signing up, **so that** I can decide if it's worth an account.
@@ -124,6 +127,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 - "Only you see who you got. Not even the organiser."
 
 ### GC-002 · Entry: Invite preview
+
+**Updated 2026-12-09 (decided by the owner), two domains:** the public invite preview (`/i/[inviteToken]`) is on the app domain (`app.unwrap.ink`), not the main website. An invite link opened on the main website is sent to the same path on the app domain. Join exchange and "I already have an account" send a signed-out person to Sign up and Log in on the main website, with the invite carried (GC-003).
 
 **Updated 2026-11-23 (decided by Tobechukwu Olih, slice 10 owner decision Q2, docs/tasks/slice-10.md):** when the names are drawn before the join-by day, the closed state says joining closed on the draw day, not on the join-by day (which would be in the future). An exchange that closed because the join-by moment passed is unchanged.
 
@@ -172,6 +177,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 ### GC-003 · Authentication: Sign up
 
+**Updated 2026-12-09 (decided by the owner), two domains:** Sign up and Verify are on the main website. After the code is accepted the person lands on the app domain (Profile setup, keeping `next`) already signed in, with no second log-in. An invite sign-up still joins automatically on the app domain.
+
 **Updated 2026-11-13 (decided by Tobechukwu Olih, slice 5 owner decisions Q1 to Q14):** when an invite is pending, Sign up, Log in and Verify show "You're joining {exchange}" above the title (the banner comes only from an exact `/i/<token>` or `/i/<token>/join` next, never from other paths). After Verify with an invite pending the person goes straight to the join confirmation and skips Profile setup (Q1): joining sets `onboarded_at` and keeps the name typed at sign-up; "Not now" goes to Home, which then shows Profile setup. A Landing sign-up still reaches Profile setup. Verify shows the banner when the verify cookie holds the invite (not when only the localStorage backup restores it; open item).
 
 **Updated in v1.1:** sign-up stays email only. Invitees skip Profile setup. Returning to the page after fetching the code must resume, not restart.
@@ -218,6 +225,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 - "It checks automatically once all 6 digits are in."
 
 ### GC-004 · Authentication: Log in
+
+**Updated 2026-12-09 (decided by the owner), two domains:** Log in and Verify are on the main website. After the code is accepted the person lands on the app domain, on `next` or Home, already signed in. A signed-out visitor to any app page is sent here; `next` stays a path on the app and never another site.
 
 **Updated 2026-11-03 (Tobechukwu Olih):** email code only; phone login and SMS are not in v1.
 
@@ -974,6 +983,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 ### GC-023 · Wishlists: Shared view
 
+**Updated 2026-12-09 (decided by the owner), two domains:** the shared wishlist (`/w/[shareToken]`) is on the app domain (`app.unwrap.ink`), and share links are built on the app origin. A share link opened on the main website is sent to the same path on the app domain.
+
 **Updated 2026-11-09 (Tobechukwu Olih, S25 boards):** the intro is one sentence ("Four things Amaka would love." / "One thing Amaka would love."); the "Recently changed first" line is removed from the public view (the order is unchanged); rows show the price and the note on their own lines, with priority as a badge ("Most wanted" on the surface/brand-subtle wash, "Nice to have" on grey; owner, 2026-11-09); the desktop column is centred, up to 640px.
 
 **Updated 2026-11-08 (Tobechukwu Olih, slice 3):** the intro uses number words for 2 to 10 and digits above, and reads "One thing {first name} would love." for one item (second sentence dropped 2026-11-09). Rows without a shop link are not tappable. The intro and empty state use the first word of the owner's name; the full name sits beside the avatar. The page title and link preview are generic ("A wishlist on Unwrap"). Every unavailable case answers 404. No extra rate limit in v1. The skeleton board is not used: a loading boundary would turn the 404 into a 200 (builder note, open item 49).
@@ -1009,6 +1020,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 ## Account and system
 
 ### GC-024 · Account: Profile
+
+**Updated 2026-12-09 (decided by the owner), two domains:** Log out ends this device's session (shared by both domains) and lands on Landing on the main website.
 
 **Updated 2026-11-04 (Tobechukwu Olih), slice 1:** a minimal Profile is built first: the name and Log out only. Log out ends this device's session only (other devices stay signed in), clears the saved verify state on this device, and lands on Landing.
 
@@ -1150,6 +1163,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 - "You've asked 3 times today. You can ask again tomorrow."
 
 ### GC-028 · Account: Delete
+
+**Updated 2026-12-09 (decided by the owner), two domains:** after deletion the person lands on Landing on the main website, with the shared session cleared.
 
 **Updated in v1.1:** an organiser of an active exchange hands it over first; it's cancelled only if nobody can take it.
 

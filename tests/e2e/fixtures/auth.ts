@@ -200,6 +200,7 @@ export async function seedVerifyState(
   page: Page,
   input: SeedVerify,
   where: "cookie" | "storage" | "both" = "cookie",
+  cookieUrl?: string,
 ): Promise<void> {
   const json = stateJson(input);
   if (where !== "storage") {
@@ -207,8 +208,7 @@ export async function seedVerifyState(
       {
         name: VERIFY_COOKIE,
         value: encodeURIComponent(json),
-        domain: "localhost",
-        path: "/",
+        ...(cookieUrl ? { url: cookieUrl } : { domain: "localhost", path: "/" }),
         httpOnly: true,
         sameSite: "Lax",
       },
@@ -231,15 +231,15 @@ export async function signInThroughVerify(
   context: BrowserContext,
   page: Page,
   email: string,
-  options: { flow?: "signup" | "login"; next?: string; firstName?: string } = {},
+  options: { flow?: "signup" | "login"; next?: string; firstName?: string; cookieUrl?: string } = {},
 ): Promise<void> {
-  const { flow = "login", next, firstName } = options;
-  await seedVerifyState(context, page, { email, flow, next, firstName });
+  const { flow = "login", next, firstName, cookieUrl } = options;
+  await seedVerifyState(context, page, { email, flow, next, firstName }, "cookie", cookieUrl);
   const code = await mintCode(email);
-  await page.goto("/verify");
+  await page.goto(cookieUrl ? `${cookieUrl}/verify` : "/verify");
   await page.waitForLoadState("networkidle");
   await page.getByLabel("6-digit code").fill(code);
-  await page.waitForURL((url) => url.pathname !== "/verify", { timeout: 30_000 });
+  await page.waitForURL((url) => url.pathname !== "/verify" || (cookieUrl !== undefined && url.origin !== cookieUrl), { timeout: 30_000 });
   // WHY: a later page.goto must not abort a navigation that is still settling (ERR_ABORTED flake).
   await page.waitForLoadState("networkidle");
 }

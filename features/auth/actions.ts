@@ -10,6 +10,7 @@ import { clearVerifyCookie, writeVerifyCookie } from "@/lib/auth/verify-cookie";
 import { sanitizeNext } from "@/lib/auth/next-path";
 import { destinationAfterVerify, parseVerifyState, type VerifyState } from "@/lib/auth/verify-state";
 import { isValidTimeZone } from "@/lib/dates/timezone";
+import { absoluteAppUrl, absoluteMainUrl } from "@/lib/site-origins-server";
 import { findAuthUsersByEmail } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -82,7 +83,9 @@ export async function finishSignIn(input: unknown): Promise<void> {
   // the person meant to join; /i/<token>/join does nothing automatic without it.
   const inviteToken = inviteTokenFromNext(next);
   if (inviteToken) await writeJoinIntent(inviteToken);
-  redirect(destinationAfterVerify({ flow, next }));
+  // WHY absolute (owner decision 2026-12-09): Verify is on the main domain, the app is on the other.
+  // The session cookie is already written (browser verifyOtp), on the shared domain.
+  redirect(await absoluteAppUrl(destinationAfterVerify({ flow, next })));
 }
 
 // "Change email": same single-response rule. Clears the saved state and goes back to the form.
@@ -116,5 +119,5 @@ export async function signOut(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: "local" });
   await clearVerifyCookie();
-  redirect("/");
+  redirect(await absoluteMainUrl("/"));
 }

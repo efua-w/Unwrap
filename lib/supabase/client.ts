@@ -2,6 +2,7 @@
 
 import { createBrowserClient } from "@supabase/ssr";
 import type { Database } from "./database.types";
+import { authCookieOptions } from "./cookie-options";
 import { getSupabaseEnv } from "./env";
 
 // WHY: only the email-code calls (signInWithOtp, verifyOtp) run in the browser, so Supabase's
@@ -10,5 +11,7 @@ import { getSupabaseEnv } from "./env";
 // control is Row Level Security.
 export function createClient() {
   const { url, publishableKey } = getSupabaseEnv();
-  return createBrowserClient<Database>(url, publishableKey);
+  return createBrowserClient<Database>(url, publishableKey, {
+    cookieOptions: authCookieOptions(typeof window === "undefined" ? null : window.location.hostname),
+  });
 }

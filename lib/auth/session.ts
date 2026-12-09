@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { absoluteAppUrl, absoluteMainUrl } from "@/lib/site-origins-server";
 import { DEFAULT_NEXT_PATH } from "./next-path";
 
 export type MyProfile = { id: string; displayName: string; onboarded: boolean };
@@ -39,7 +40,8 @@ export const getMyProfile = cache(async (): Promise<MyProfile | null> => {
 // sign-up that later logs in lands there whatever the browser says. Profile setup itself opts out.
 export async function requireProfile(returnTo: string, options: { allowNotOnboarded?: boolean } = {}): Promise<MyProfile> {
   const profile = await getMyProfile();
-  if (!profile) redirect(`/login?next=${encodeURIComponent(returnTo)}`);
+  // WHY absolute (owner decision 2026-12-09): Log in lives on the main domain.
+  if (!profile) redirect(await absoluteMainUrl(`/login?next=${encodeURIComponent(returnTo)}`));
   if (!profile.onboarded && !options.allowNotOnboarded) {
     redirect(returnTo === DEFAULT_NEXT_PATH ? "/welcome" : `/welcome?next=${encodeURIComponent(returnTo)}`);
   }
@@ -56,5 +58,5 @@ export async function redirectIfSignedIn(next?: string): Promise<void> {
   if (!data.user) return;
   const { data: row } = await supabase.from("profiles").select("anonymised_at").eq("id", data.user.id).maybeSingle();
   if (row?.anonymised_at) return;
-  redirect(next ?? "/home");
+  redirect(await absoluteAppUrl(next ?? "/home"));
 }
