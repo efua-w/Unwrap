@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
+import { pickHost } from "@/lib/site-origins";
+import { authCookieOptions, hostnameOf } from "./cookie-options";
 import { getSupabaseEnv } from "./env";
 
 // Refreshes the Supabase session cookie on each request (plan §6). It does NOT decide who may see
@@ -8,7 +10,9 @@ import { getSupabaseEnv } from "./env";
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   let response = NextResponse.next({ request });
   const { url, publishableKey } = getSupabaseEnv();
+  const host = pickHost(request.headers.get("x-forwarded-host"), request.headers.get("host"));
   const supabase = createServerClient<Database>(url, publishableKey, {
+    cookieOptions: authCookieOptions(hostnameOf(host)),
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(cookiesToSet, headers) {

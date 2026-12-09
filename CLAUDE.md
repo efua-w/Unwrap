@@ -12,7 +12,7 @@ Read this file before writing code. Read the relevant story and board (a UI scre
 - Tailwind CSS v4
 - Phosphor icons + Bona Nova (headings) and Plus Jakarta Sans (body)
 - Resend
-- Vercel
+- Netlify
 - Playwright (end-to-end), Vitest (unit), pgTAP (database security tests)
 
 Commands (npm, Node 26.13.0 (`.nvmrc`)).

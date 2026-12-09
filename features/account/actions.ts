@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { clearEmailChangeCookie, writeEmailChangeCookie } from "@/lib/auth/email-change-cookie";
 import { isPlausibleEmail, normaliseEmail } from "@/lib/auth/email";
+import { absoluteMainUrl } from "@/lib/site-origins-server";
 import { clearVerifyCookie } from "@/lib/auth/verify-cookie";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid, isVisibility } from "@/lib/validation/wishlist";
@@ -124,7 +125,7 @@ export async function deleteMyAccount(input: unknown): Promise<DeleteAccountResu
   }
   await clearVerifyCookie();
   revalidatePath("/", "layout");
-  redirect("/");
+  redirect(await absoluteMainUrl("/"));
 }
 
 // GC-025: remembers which address the change-email code went to, so "Enter the code" reopens after a trip to the email app. The browser
