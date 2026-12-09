@@ -23,19 +23,25 @@ async function guarded(call: () => Promise<{ error: ErrorLike | null }>): Promis
   }
 }
 
+// WHY captchaToken (progress item 29): Supabase CAPTCHA protection is enabled project-wide, so every
+// signInWithOtp / updateUser call needs a fresh Turnstile token or Supabase rejects it. The token is
+// single-use; callers get one from the Turnstile widget right before each send.
+
 // Log in, and Resend on a log-in code. WHY shouldCreateUser false: an unknown address must not
 // silently become an account. Supabase answers with an error we map to "no account" (S04).
-export function sendLoginCode(email: string): Promise<CodeResult> {
-  return guarded(() => createClient().auth.signInWithOtp({ email, options: { shouldCreateUser: false } }));
+export function sendLoginCode(email: string, captchaToken: string): Promise<CodeResult> {
+  return guarded(() =>
+    createClient().auth.signInWithOtp({ email, options: { shouldCreateUser: false, captchaToken } }),
+  );
 }
 
 // Sign up. first_name travels as user metadata; the database trigger turns it into the display
 // name and refuses the sign-up without one (migration profiles_user_settings).
-export function sendSignupCode(email: string, firstName: string): Promise<CodeResult> {
+export function sendSignupCode(email: string, firstName: string, captchaToken: string): Promise<CodeResult> {
   return guarded(() =>
     createClient().auth.signInWithOtp({
       email,
-      options: { shouldCreateUser: true, data: { first_name: firstName } },
+      options: { shouldCreateUser: true, data: { first_name: firstName }, captchaToken },
     }),
   );
 }
@@ -55,6 +61,9 @@ export async function verifyCode(email: string, token: string): Promise<VerifyRe
 // GC-025: asks Supabase Auth to send a code to the NEW address. The email changes only when verifyEmailChange accepts that code (the hosted
 // "Secure email change" setting is off, so there is no second code to the old address; docs/tasks/slice-16.md Q5). A new address that
 // another account already uses comes back as "email-in-use".
+// WHY no captchaToken here (unlike the OTP sends): updateUser hits the authenticated PUT /user
+// endpoint, which Supabase CAPTCHA does not gate (auth-js exposes no captchaToken for it). Enabling
+// CAPTCHA project-wide leaves this call unchanged; the session already gates it against bots.
 export function sendEmailChangeCode(newEmail: string): Promise<CodeResult> {
   return guarded(() => createClient().auth.updateUser({ email: newEmail }));
 }

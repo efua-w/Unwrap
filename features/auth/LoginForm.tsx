@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AuthFrame } from "@/components/auth/AuthFrame";
+import { Turnstile, type TurnstileHandle } from "@/components/auth/Turnstile";
 import { useNetworkStatus } from "@/components/layout/NetworkStatusProvider";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -32,6 +33,8 @@ export function LoginForm({ next, banner }: { next?: string; banner?: ReactNode 
   const [noAccount, setNoAccount] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
+  const [captchaReady, setCaptchaReady] = useState(false);
+  const turnstile = useRef<TurnstileHandle>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
 
   const focusEmail = () => (formRef.current?.elements.namedItem("email") as HTMLInputElement | null)?.focus();
@@ -53,7 +56,10 @@ export function LoginForm({ next, banner }: { next?: string; banner?: ReactNode 
 
     setBusy(true);
     try {
-      const sent = await sendLoginCode(address);
+      // WHY (item 29): a fresh Turnstile token for the code request; no token, no send.
+      const token = await turnstile.current?.getToken();
+      if (!token) return setNotice("failed");
+      const sent = await sendLoginCode(address, token);
       if (!sent.ok) {
         if (sent.kind === "network") return reportNetworkError();
         if (sent.kind === "no-account") {
@@ -96,7 +102,7 @@ export function LoginForm({ next, banner }: { next?: string; banner?: ReactNode 
     </>
   ) : (
     <>
-      <Button type="submit" fullWidth busy={busy} disabled={!online || notice === "limited"}>
+      <Button type="submit" fullWidth busy={busy} disabled={!online || !captchaReady || notice === "limited"}>
         Send code
       </Button>
       <Button variant="text" fullWidth href={signupHref} disabled={busy}>
@@ -132,6 +138,7 @@ export function LoginForm({ next, banner }: { next?: string; banner?: ReactNode 
           setNoAccount(false);
         }}
       />
+      <Turnstile ref={turnstile} onReadyChange={setCaptchaReady} />
       {notice ? (
         <Alert
           variant="error"
