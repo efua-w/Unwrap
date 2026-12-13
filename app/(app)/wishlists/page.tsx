@@ -32,7 +32,7 @@ export default async function WishlistsPage() {
   );
 }
 
-function WishlistsLoading() {
+export function WishlistsLoading() {
   return (
     <SkeletonRegion>
       <Skeleton shape="row" />

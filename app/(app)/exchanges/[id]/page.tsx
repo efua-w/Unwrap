@@ -42,7 +42,7 @@ export default async function ExchangePage({ params }: { params: Promise<{ id: s
 }
 
 // Board Exchange-Detail-loading: a header block, two rows, another block.
-function DetailLoading() {
+export function DetailLoading() {
   return (
     <SkeletonRegion>
       <Skeleton shape="line" text="lg" className="w-2/3" />
