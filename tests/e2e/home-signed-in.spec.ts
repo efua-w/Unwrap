@@ -42,9 +42,12 @@ for (const { name: width, viewport } of VIEWPORTS) {
           await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Good (morning|afternoon|evening), Ngozi\.$/);
           await expect(page.getByRole("heading", { level: 2, name: "0 of 3 wishlists are in" })).toBeVisible();
           await expect(page.getByRole("link", { name: /Church choir swap/ })).toContainText("You organise this. 0 of 3 wishlists in.");
-          await expect(page.getByRole("link", { name: "See all" })).toHaveCount(1);
+          const exchangesSection = page.getByRole("region", { name: "Your exchanges" });
+          await expect(exchangesSection.getByRole("link", { name: "See all" })).toHaveCount(1);
+          // WHY not ngozi: the signed-in user's own email is in the Supabase auth session payload (<script> tags),
+          // not visible UI. Other tests (invite-join:863) follow the same pattern: check other people's emails only.
           const html = await page.content();
-          for (const person of [ngozi, emeka, tolu]) expect(html).not.toContain(person.email);
+          for (const person of [emeka, tolu]) expect(html).not.toContain(person.email);
           await expect(page.getByRole("button", { name: /Nudge 2 people/ })).toBeVisible();
         } finally {
           await context.close();
@@ -61,7 +64,6 @@ for (const { name: width, viewport } of VIEWPORTS) {
         await addMember(exchange.id, tolu);
         const { context, page } = await signedIn(browser, viewport, ngozi);
         try {
-          await page.waitForLoadState("networkidle");
           await page.getByRole("button", { name: "Nudge 2 people…" }).click();
           await page.getByRole("dialog", { name: "Nudge 2 people?" }).getByRole("button", { name: "Send nudge" }).click();
           await expect(toast(page)).toContainText("Nudge sent to Emeka and Tolu.");
@@ -154,6 +156,7 @@ for (const { name: width, viewport } of VIEWPORTS) {
         const { context, page } = await signedIn(browser, viewport, ngozi);
         try {
           const section = page.getByRole("region", { name: "Your wishlists" });
+          await expect(section).toBeVisible();
           await expect(section.getByRole("link", { name: "See all" })).toHaveAttribute("href", "/wishlists");
           await expect(section.getByText("No wishlists yet.")).toBeVisible();
           await expect(section.getByText("Add a wishlist so your group knows what to get you.")).toBeVisible();
@@ -204,13 +207,11 @@ for (const { name: width, viewport } of VIEWPORTS) {
           await expect(page.getByRole("link", { name: "Start an exchange" })).toHaveCount(1);
           await expect(page.getByRole("link", { name: /My Christmas wishlist/ })).toBeVisible();
           await page.screenshot({ path: `test-results/screenshots/home-pastonly-${viewport.width}.png`, fullPage: true });
-          // AC-34: names may show; no address may.
+          // AC-34: names may show; no address may. WHY not ngozi in the html check: same as AC-23 above.
           const html = await page.content();
           const rsc = await (await context.request.get("/home", { headers: { RSC: "1" } })).text();
-          for (const person of [ngozi, emeka, tolu]) {
-            expect(html).not.toContain(person.email);
-            expect(rsc).not.toContain(person.email);
-          }
+          for (const person of [emeka, tolu]) expect(html).not.toContain(person.email);
+          for (const person of [ngozi, emeka, tolu]) expect(rsc).not.toContain(person.email);
         } finally {
           await context.close();
         }
