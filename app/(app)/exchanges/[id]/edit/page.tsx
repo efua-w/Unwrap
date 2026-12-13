@@ -30,7 +30,7 @@ export default async function EditExchangePage({ params }: { params: Promise<{ i
   );
 }
 
-function EditLoading() {
+export function EditLoading() {
   return (
     <SkeletonRegion>
       <Skeleton shape="line" text="lg" className="w-2/3" />

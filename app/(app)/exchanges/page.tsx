@@ -74,7 +74,7 @@ function Tabs({ past }: { past: boolean }) {
 }
 
 // Board Exchanges-loading: rows stand in for the list.
-function ExchangesLoading() {
+export function ExchangesLoading() {
   return (
     <div className={COLUMN}>
       <SkeletonRegion>

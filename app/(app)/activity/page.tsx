@@ -32,7 +32,7 @@ export default async function ActivityPage() {
 }
 
 // Board Activity-loading: five rows.
-function ActivityLoading() {
+export function ActivityLoading() {
   return (
     <SkeletonRegion>
       {Array.from({ length: 5 }, (_, i) => (

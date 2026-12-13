@@ -18,20 +18,22 @@ export default async function RecipientPage({ params }: { params: Promise<{ id: 
   const profile = await requireProfile(`/exchanges/${encodeURIComponent(id)}/recipient`);
   return (
     <AppShell profile={{ name: profile.displayName }} back={{ label: EXCHANGE_COPY.detail.back, href: `/exchanges/${encodeURIComponent(id)}` }}>
-      <Suspense
-        fallback={
-          <div className="flex flex-col gap-32 md:max-w-reading-max">
-            <h1 className="text-heading-2 md:text-heading-1">{GIFT_COPY.loadingTitle}</h1>
-            <SkeletonRegion>
-              {Array.from({ length: 5 }, (_, i) => (
-                <Skeleton key={i} shape="row" />
-              ))}
-            </SkeletonRegion>
-          </div>
-        }
-      >
+      <Suspense fallback={<RecipientLoading />}>
         <RecipientContent id={id} />
       </Suspense>
     </AppShell>
+  );
+}
+
+export function RecipientLoading() {
+  return (
+    <div className="flex flex-col gap-32 md:max-w-reading-max">
+      <h1 className="text-heading-2 md:text-heading-1">{GIFT_COPY.loadingTitle}</h1>
+      <SkeletonRegion>
+        {Array.from({ length: 5 }, (_, i) => (
+          <Skeleton key={i} shape="row" />
+        ))}
+      </SkeletonRegion>
+    </div>
   );
 }

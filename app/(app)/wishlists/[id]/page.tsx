@@ -24,7 +24,7 @@ export default async function WishlistDetailPage({ params }: { params: Promise<{
   );
 }
 
-function DetailLoading() {
+export function DetailLoading() {
   return (
     <SkeletonRegion>
       <Skeleton shape="line" text="lg" className="w-2/3" />
