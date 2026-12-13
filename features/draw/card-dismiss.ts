@@ -7,7 +7,8 @@ import { deviceStore, type DeviceHidden, type KeyValueStore } from "./storage";
 
 const PREFIX = "unwrap:card-dismissed:";
 
-export type CardKind = "wishlist" | "reveal";
+// "prompt": a Home nudge (GC-006 states 9 and 10), one key per prompt, never brought back (owner Q4). The subject is a fixed word.
+export type CardKind = "wishlist" | "reveal" | "prompt";
 
 export function cardKey(kind: CardKind, subjectId: string): string {
   return `${PREFIX}${kind}:${subjectId}`;

@@ -134,7 +134,7 @@ for (const { name: width, viewport } of VIEWPORTS) {
           // AC-9: the pending row on Exchanges, with a label, and not a link.
           await page.getByRole("link", { name: "Go to Exchanges" }).click();
           await expect(page).toHaveURL(/\/exchanges$/);
-          await expect(page.getByText("Request sent. Waiting for Ngozi.")).toBeVisible();
+          await expect(page.getByText("Request sent. Waiting for Ngozi to let you in.")).toBeVisible();
           await expect(page.getByRole("link", { name: /Approval swap/ })).toHaveCount(0);
           await expectNoAxeViolations(page);
           await shot(page, "exchanges-pending", width);
@@ -200,7 +200,7 @@ for (const { name: width, viewport } of VIEWPORTS) {
           await expect(hostPage.getByText("Needs you now")).toHaveCount(0);
           await page.goto("/exchanges");
           await expect(page.getByRole("link", { name: /Approval swap/ })).toBeVisible();
-          await expect(page.getByText("Request sent. Waiting for Ngozi.")).toHaveCount(0);
+          await expect(page.getByText("Request sent. Waiting for Ngozi to let you in.")).toHaveCount(0);
           await page.getByRole("link", { name: /Approval swap/ }).click();
           await expect(page.getByRole("heading", { level: 1, name: "Approval swap" })).toBeVisible();
         } finally {
@@ -219,7 +219,7 @@ for (const { name: width, viewport } of VIEWPORTS) {
         const host = await signedIn(browser, viewport, organiser, `/exchanges/${exchange.id}/participants`);
         const asker = await signedIn(browser, viewport, chidi, "/exchanges");
         try {
-          await expect(asker.page.getByText("Request sent. Waiting for Ngozi.")).toBeVisible();
+          await expect(asker.page.getByText("Request sent. Waiting for Ngozi to let you in.")).toBeVisible();
           const page = host.page;
           await expect(page.getByRole("heading", { name: "Wants to join (1)" })).toBeVisible();
           await page.getByRole("button", { name: "Decline Chidi" }).click();
@@ -231,7 +231,7 @@ for (const { name: width, viewport } of VIEWPORTS) {
 
           // Q8: nothing is said to the requester; the row simply goes.
           await asker.page.goto("/exchanges");
-          await expect(asker.page.getByText("Request sent. Waiting for Ngozi.")).toHaveCount(0);
+          await expect(asker.page.getByText("Request sent. Waiting for Ngozi to let you in.")).toHaveCount(0);
           await asker.page.goto(`/i/${exchange.token}`);
           await expect(asker.page.getByRole("button", { name: "Ask to join" })).toBeVisible();
           await asker.page.getByRole("button", { name: "Ask to join" }).click();

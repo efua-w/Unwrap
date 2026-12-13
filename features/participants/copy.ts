@@ -99,6 +99,9 @@ export const NUDGE_COPY = {
   cardTitle: (inCount: number, total: number) => `${inCount} of ${total} wishlists are in`,
   cardBodyOne: (first: string) => `${first} hasn't added theirs yet.`,
   cardBodyMany: (names: string) => `${names} haven't added theirs.`,
+  // Home, after a nudge (board HomeState-success): the block says who was nudged, and its action goes to Participants.
+  nudgedBody: (names: string) => `You nudged ${names} just now.`,
+  seeWhosIn: "See who's in",
   // The face row's one description (board UwAvatar stack: "5 people have added a wishlist, 3 haven't"). Counts only,
   // no names. pending: the singular forms are not on a board (docs/copy-pending.md).
   facesLabel: (inCount: number, missing: number) =>

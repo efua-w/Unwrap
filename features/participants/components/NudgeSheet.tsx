@@ -24,13 +24,17 @@ type Props = {
   drawDay: string | null;
   /** The people a nudge would reach now: no list yet and not nudged in the last 12 hours. Empty means "everyone was nudged recently". */
   targets: readonly NudgeTarget[];
+  /** Called after a send that queued people, with their names (home block's "You nudged ... just now", GC-006). Absent: nothing extra happens. */
+  onSent?: (names: string[]) => void;
+  /** Called after Undo succeeded. */
+  onUndone?: () => void;
 };
 
 // GCO-008 Nudge (S32; boards Org-Nudge-default, -busy, -sent, -recent, -offline). Shared by the exchange page's
 // readiness block and Participants. WHY the server decides again: the list here was true when the page loaded, and
 // send_nudge skips anyone who has added a list or was nudged since, and names only the people it queued (owner
 // decision 2026-11-18 2), so the toast is what happened and not what was asked.
-export function NudgeSheet({ open, onClose, exchangeId, exchangeName, organiserFirst, drawDay, targets }: Props) {
+export function NudgeSheet({ open, onClose, exchangeId, exchangeName, organiserFirst, drawDay, targets, onSent, onUndone }: Props) {
   const copy = NUDGE_COPY;
   const router = useRouter();
   const toast = useToast();
@@ -57,6 +61,7 @@ export function NudgeSheet({ open, onClose, exchangeId, exchangeName, organiserF
         return toast.show({ message: copy.failed });
       }
       toast.show({ message: result.stopped > 0 ? copy.undoneToast : copy.undoTooLate });
+      if (result.stopped > 0) onUndone?.();
       router.refresh();
     } catch {
       reportNetworkError();
@@ -81,6 +86,7 @@ export function NudgeSheet({ open, onClose, exchangeId, exchangeName, organiserF
         }
         close();
         toast.show({ message: copy.sentToast(waitingNames(result.names)), action: { label: copy.undo, onAction: undo } });
+        onSent?.(result.names);
         router.refresh();
         return;
       }

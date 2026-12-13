@@ -24,6 +24,12 @@ export function formatDay(date: Date, timeZone: string): string {
   return `${p.weekday} ${p.day} ${p.month}`;
 }
 
+// "27 Nov": the short date a Home row ends with (boards HomeState-populated). The zone is the viewer's own.
+export function formatShort(date: Date, timeZone: string): string {
+  const p = dayParts(date, timeZone);
+  return `${p.day} ${p.month}`;
+}
+
 // "6:00 pm": lower-case, with a plain space (ICU may use a narrow no-break space before PM).
 export function formatTime(date: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -61,6 +67,12 @@ export function parseYmd(ymd: string): Date | null {
 export function formatYmdDay(ymd: string): string | null {
   const date = parseYmd(ymd);
   return date ? formatDay(date, DAY_ZONE_FREE) : null;
+}
+
+// "19 Dec": a typed date as stored, with no zone (the gift day shows the same to everyone).
+export function formatYmdShort(ymd: string): string | null {
+  const date = parseYmd(ymd);
+  return date ? formatShort(date, DAY_ZONE_FREE) : null;
 }
 
 // "Fri 4 Dec 2026": a typed date with its year, as the date fields show it (boards Org-Budget-filled).

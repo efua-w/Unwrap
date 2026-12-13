@@ -1,6 +1,7 @@
-import { CalendarBlank, Clock, Globe, ListHeart, Lock, Plus } from "@phosphor-icons/react/dist/ssr";
+import { CalendarBlank, Clock, Gift, Globe, ListHeart, Lock, Plus } from "@phosphor-icons/react/dist/ssr";
 import type { ReactNode } from "react";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
+import { ActionCard } from "@/components/ui/ActionCard";
 import { Alert } from "@/components/ui/Alert";
 import { Avatar } from "@/components/ui/Avatar";
 import { AvatarStack } from "@/components/ui/AvatarStack";
@@ -10,10 +11,14 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ExchangeTag } from "@/components/ui/ExchangeTag";
 import { Field } from "@/components/ui/Field";
 import { ListRow } from "@/components/ui/ListRow";
+import { PromptCard } from "@/components/ui/PromptCard";
 import { LocalDateTime } from "@/components/ui/LocalDateTime";
 import { ShareActions } from "@/components/ui/ShareActions";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Timeline } from "@/components/ui/Timeline";
+import { cardKey } from "@/features/draw/card-dismiss";
+import { CardDismissButton, CardGate } from "@/features/draw/components/CardDismiss";
+import { ReadinessBlock } from "@/features/participants/components/ReadinessBlock";
 import {
   BusyDemo,
   DateFieldDemo,
@@ -196,8 +201,67 @@ export default function ComponentGallery() {
               </Chip>
             }
           />
+          {/* GC-006: a trailing date, and a pending row (not a link, no date). */}
+          <ListRow
+            href="/dev/shell"
+            title="Office Secret Santa"
+            sub="Names are drawn."
+            divider
+            leading={<ExchangeTag name="Office Secret Santa" tint="sand" />}
+            trailing="Gifts 19 Dec"
+          />
+          <ListRow
+            title="Church choir Kris Kringle"
+            sub="Request sent. Waiting for Ngozi to let you in."
+            divider
+            leading={<ExchangeTag name="Church choir Kris Kringle" tint="mint" />}
+          />
         </ul>
         <ListRowDemo />
+      </Section>
+      <Section title="ActionCard">
+        {/* GC-006: the banner with a "more" line, then the tray (it shrinks to its button below 768 while the page scrolls). */}
+        <ActionCard
+          label="Needs you (banner)"
+          placement="banner"
+          icon={Gift}
+          title="Names are drawn for Office Secret Santa"
+          sub="Only you will see who you got"
+          more="2 more need you"
+          action={<Button variant="brand">Reveal who you got</Button>}
+        />
+        <div className="flex flex-col gap-12">
+          <p className="text-body-sm-regular text-text-muted">Scroll down: below 768 the tray shrinks to its button.</p>
+          <div aria-hidden className="h-dvh" />
+          <ActionCard
+            label="Needs you (tray)"
+            placement="tray"
+            icon={Gift}
+            title="Names are drawn for Family Christmas"
+            sub="Only you will see who you got"
+            more="1 more need you"
+            action={<Button variant="brand">Reveal who you got</Button>}
+          />
+          <div aria-hidden className="h-dvh" />
+        </div>
+      </Section>
+      <Section title="ReadinessBlock on Home">
+        <div className="max-w-reading-max">
+          <ReadinessBlock
+            exchangeId="00000000-0000-4000-8000-000000000001"
+            exchangeName="Family Christmas 2026"
+            organiserFirst="Amaka"
+            drawDay="Fri 27 Nov"
+            inNames={["Ada", "Bisi", "Chidi", "Femi", "Ngozi"]}
+            inCount={5}
+            total={8}
+            missingNames={["Emeka Eze", "Tolu Bello", "Ada Obi"]}
+            targets={[]}
+            exchange={{ name: "Family Christmas 2026", tint: "clay" }}
+            metaPrefix="You organise this. "
+            afterNudge={{ participantsHref: "/dev/shell" }}
+          />
+        </div>
       </Section>
       <Section title="EmptyState">
         <div className="flex max-w-dialog flex-col gap-12">
@@ -208,6 +272,29 @@ export default function ComponentGallery() {
             action={<Button icon={Plus}>New wishlist</Button>}
           />
           <EmptyState title="Add your first item" body="Gallery copy: example item types." />
+        </div>
+      </Section>
+      <Section title="PromptCard">
+        <div className="flex max-w-dialog flex-col gap-12">
+          <PromptCard
+            prompt="Gallery copy: a quiet nudge."
+            action={
+              <Button variant="link" href="/dev/shell">
+                Gallery link
+              </Button>
+            }
+          />
+          <CardGate cardKey={cardKey("prompt", "gallery")}>
+            <PromptCard
+              prompt="Gallery copy: a nudge that can be dismissed."
+              action={
+                <Button variant="link" href="/dev/shell">
+                  Gallery link
+                </Button>
+              }
+              dismiss={<CardDismissButton cardKey={cardKey("prompt", "gallery")} />}
+            />
+          </CardGate>
         </div>
       </Section>
       <Section title="Avatar and AvatarStack">

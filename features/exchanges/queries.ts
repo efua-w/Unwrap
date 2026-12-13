@@ -167,8 +167,17 @@ function toPersonLines(rows: PeopleRows): PersonLine[] {
   return rows.map((p) => ({ name: p.display_name, isOrganiser: p.is_organiser, isMe: p.is_me }));
 }
 
+// The names of the people in one exchange, for the faces on a past row (GC-006 state 10). WHY get_exchange_people and no other read:
+// it answers any active member with display names and flags only, no id, email, list status or pair (AC-34).
+export async function getExchangePeople(id: string): Promise<PersonLine[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_exchange_people", { p_exchange: id });
+  if (error) throw new Error("Could not read the people.");
+  return toPersonLines(data);
+}
+
 // The viewer's own list. WHY the strict parser: the answer is list status and nothing else.
-async function readOwnList(id: string): Promise<OwnListSummary> {
+export async function readOwnList(id: string): Promise<OwnListSummary> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_my_exchange_list", { p_exchange: id });
   if (error) throw new Error("Could not read your list.");

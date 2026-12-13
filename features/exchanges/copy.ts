@@ -182,9 +182,9 @@ export const EXCHANGE_COPY = {
     blockBody: (day: string, time: string) => `Share the invite link so people can join by ${day}. Names are drawn at ${time} that day.`,
     // pending: the Exchanges block body when the organiser draws names themselves.
     blockBodyManual: (day: string) => `Share the invite link so people can join by ${day}. You draw names when you're ready.`,
-    // GC-008 pending request row (story line "Request sent. Waiting for {organiser}."): not a link, and the
+    // GC-008 pending request row (story line GC-006 "Request sent. Waiting for {organiser} to let you in.", one wording on Home and Exchanges, owner 2026-12-09): not a link, and the
     // words carry the pending meaning.
-    rowRequestSent: (organiserFirst: string) => `Request sent. Waiting for ${organiserFirst}.`,
+    rowRequestSent: (organiserFirst: string) => `Request sent. Waiting for ${organiserFirst} to let you in.`,
     rowOnlyYouTaking: "You created this. Only you so far.",
     rowOnlyYouOrganising: "You're just organising. Only you so far.",
     // Header line of the organiser's page once people have joined (owner Q14, 2026-11-13).

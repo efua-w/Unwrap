@@ -234,14 +234,19 @@ export async function signInThroughVerify(
   options: { flow?: "signup" | "login"; next?: string; firstName?: string; cookieUrl?: string } = {},
 ): Promise<void> {
   const { flow = "login", next, firstName, cookieUrl } = options;
+  // WHY (item 29): Verify renders a Turnstile widget (VerifyForm), and the real Cloudflare script loads an iframe that
+  // keeps the page from ever going network-idle, so the wait below hangs for the whole test timeout. Every signed-in spec
+  // signs in through here, so the stub belongs here and not in each one. Routing must be in place before the navigation.
+  await stubTurnstile(page);
   await seedVerifyState(context, page, { email, flow, next, firstName }, "cookie", cookieUrl);
   const code = await mintCode(email);
   await page.goto(cookieUrl ? `${cookieUrl}/verify` : "/verify");
-  await page.waitForLoadState("networkidle");
+  // WHY not networkidle: next dev keeps an HMR WebSocket open, so the network is never idle.
+  await page.getByLabel("6-digit code").waitFor();
   await page.getByLabel("6-digit code").fill(code);
   await page.waitForURL((url) => url.pathname !== "/verify" || (cookieUrl !== undefined && url.origin !== cookieUrl), { timeout: 30_000 });
   // WHY: a later page.goto must not abort a navigation that is still settling (ERR_ABORTED flake).
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("domcontentloaded");
 }
 
 // Browser-side Supabase auth calls are answered by a stub, so the screens' states can be driven

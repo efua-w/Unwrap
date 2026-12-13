@@ -18,6 +18,8 @@ type Props = Target & {
   note?: string;
   /** Non-interactive label at the end of the target, such as a who-can-see chip. */
   meta?: ReactNode;
+  /** A short date at the end of the target, such as "Gifts 19 Dec" (board UwListItem trailing date). Text only, on one line. */
+  trailing?: string;
   /** Trailing controls (such as the bin, or Nudge and Remove). Siblings of the target, never inside it, 12 apart (board UwListItem). */
   action?: ReactNode;
   /** A line above the row, between rows. */
@@ -32,7 +34,7 @@ type Props = Target & {
 // trailing action is a separate sibling target (CLAUDE.md: a button can't contain a button).
 // `external` opens a shop link in a new tab. WHY nofollow ugc: the link is whatever a stranger typed
 // (GC-023), so it must not pass on trust or leak the shared page's address.
-export function ListRow({ title, leading, sub, note, meta, action, divider = false, rowId, quiet = false, ...target }: Props) {
+export function ListRow({ title, leading, sub, note, meta, trailing, action, divider = false, rowId, quiet = false, ...target }: Props) {
   const body = (
     <>
       {leading}
@@ -42,6 +44,7 @@ export function ListRow({ title, leading, sub, note, meta, action, divider = fal
         {note ? <span className="line-clamp-2 break-words text-body-sm-regular text-text-secondary">{note}</span> : null}
       </span>
       {meta ? <span className="shrink-0">{meta}</span> : null}
+      {trailing ? <span className="shrink-0 whitespace-nowrap text-body-sm-regular text-text-muted">{trailing}</span> : null}
     </>
   );
   const targetClass =
