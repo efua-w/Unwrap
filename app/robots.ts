@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 
-// WHY two entries: unwrap.ink (the landing domain) is public and should be crawled;
-// app.unwrap.ink (the authenticated product) should not appear in search results.
-// The meta robots tag in app/(app)/layout.tsx enforces noindex at the page level too.
+// WHY allow all crawlers: app routes carry a noindex meta tag (app/(app)/layout.tsx), so
+// crawlers must be able to fetch those pages to see the tag. Blocking them in robots.txt
+// would prevent the noindex from ever being read. unwrap.ink is the canonical host.
 export default function robots(): MetadataRoute.Robots {
   const main = process.env.MAIN_ORIGIN ?? null;
 

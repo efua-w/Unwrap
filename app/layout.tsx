@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Unwrap",
     description: "Secret Santa, without the spreadsheet. Start an exchange, share the link, draw names.",
-    images: ["/og-image.jpg"],
+    images: [OG_IMAGE.url],
   },
 };
 
