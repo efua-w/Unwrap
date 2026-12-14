@@ -3,6 +3,7 @@ import { OfflineBanner } from "@/components/layout/OfflineBanner";
 import { Button } from "@/components/ui/Button";
 import { Icon, type PhosphorIcon } from "@/components/ui/Icon";
 import { HowItWorks } from "@/features/onboarding/HowItWorks";
+import { CookieBanner } from "@/components/landing/CookieBanner";
 
 // S01 Landing (GC-001). Boards: Entry-Landing-default-m, -d, -offline-m.
 // Static: it reads no cookies or headers, so it renders immediately and works when assets fail.
@@ -61,6 +62,7 @@ export default function Page() {
           </div>
         </div>
       </main>
+      <CookieBanner />
     </div>
   );
 }

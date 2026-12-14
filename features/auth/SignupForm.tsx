@@ -13,6 +13,7 @@ import type { AccountStatus } from "@/lib/auth/account-status";
 import { isPlausibleEmail, normaliseEmail } from "@/lib/auth/email";
 import { checkAccountStatus } from "./actions";
 import { sendLoginCode, sendSignupCode } from "./email-code";
+import Link from "next/link";
 import { clearPrefillEmail, usePrefillEmail } from "./prefill-email";
 import { rememberCodeSent } from "./verify-storage";
 
@@ -138,6 +139,17 @@ export function SignupForm({ next, banner }: { next?: string; banner?: ReactNode
       <Button variant="text" fullWidth href={loginHref} disabled={busy}>
         I already have an account
       </Button>
+      <p className="text-center text-body-sm-regular text-text-muted">
+        By continuing, you agree to our{" "}
+        <Link href="/terms" className="font-semibold underline decoration-dotted">
+          Terms of service
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="font-semibold underline decoration-dotted">
+          Privacy policy
+        </Link>
+        .
+      </p>
     </>
   );
 
