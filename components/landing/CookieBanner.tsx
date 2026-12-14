@@ -47,7 +47,7 @@ export function CookieBanner() {
     <div
       role="region"
       aria-label="Cookie preferences"
-      className="fixed bottom-0 left-0 right-0 flex flex-col gap-24 border-t border-border bg-surface-default px-20 pb-20 pt-16 md:static md:flex-row md:items-center md:justify-between md:gap-24 md:px-40 md:py-24"
+      className="fixed bottom-0 left-0 right-0 flex flex-col gap-24 border-t border-border bg-surface-default px-20 pb-20 pt-16 md:flex-row md:items-center md:justify-between md:gap-24 md:px-40 md:py-24"
     >
       {/* Left column (desktop): text + privacy link. On mobile: text only — privacy link moves below buttons. */}
       <div className="flex flex-col gap-4 md:flex-1">
