@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 // WHY generic metadata and robots off: same reasons as the invite page (GC-002, plan AC-5).
 export const metadata: Metadata = {
   title: INVITE_COPY.pageTitle,
-  openGraph: { title: INVITE_COPY.pageTitle, type: "website" },
+  openGraph: { siteName: "Unwrap", title: INVITE_COPY.pageTitle, type: "website", images: ["/og-image.jpg"] },
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

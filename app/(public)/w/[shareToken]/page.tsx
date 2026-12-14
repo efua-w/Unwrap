@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 // next.config.ts adds the same noindex and no-referrer as response headers.
 export const metadata: Metadata = {
   title: SHARED_COPY.pageTitle,
-  openGraph: { title: SHARED_COPY.pageTitle, type: "website" },
+  openGraph: { siteName: "Unwrap", title: SHARED_COPY.pageTitle, type: "website", images: ["/og-image.jpg"] },
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
