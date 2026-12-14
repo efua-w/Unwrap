@@ -6,7 +6,21 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { bonaNova, plusJakartaSans } from "./fonts";
 import "./globals.css";
 
-export const metadata: Metadata = { title: "Unwrap" };
+export const metadata: Metadata = {
+  title: "Unwrap",
+  description: "Secret Santa, without the spreadsheet. Start an exchange, share the link, draw names.",
+  openGraph: {
+    title: "Unwrap",
+    description: "Secret Santa, without the spreadsheet. Start an exchange, share the link, draw names.",
+    images: [{ url: "/opengraph-image.jpg", width: 1512, height: 756, alt: "Unwrap — Secret Santa, without the spreadsheet" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Unwrap",
+    description: "Secret Santa, without the spreadsheet. Start an exchange, share the link, draw names.",
+    images: ["/opengraph-image.jpg"],
+  },
+};
 
 // WHY: resizes-content makes the layout viewport shrink when the mobile keyboard opens, so a
 // pinned action stays above the keyboard (plan §8).
