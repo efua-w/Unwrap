@@ -83,7 +83,9 @@ async function pickDate(page: Page, label: "Join by" | "Gift day", ymd: string) 
 }
 
 async function fillDates(page: Page, options: { mode?: "auto" | "manual" } = {}) {
-  await page.getByRole("radio", { name: "₦5,000 to ₦10,000" }).check();
+  // "Set a budget" is on by default with the slider's default range (DEFAULT_BUDGET): no tab or
+  // handle needs touching for a plain run through the flow.
+  await expect(page.getByText("₦10,000 to ₦20,000")).toBeVisible();
   await pickDate(page, "Join by", JOIN);
   await pickDate(page, "Gift day", GIFT);
   // The gift day is a date only (owner decision 2026-11-09): there is no gift time field.
@@ -101,7 +103,7 @@ async function startExchange(page: Page) {
 async function lastExchange(userId: string) {
   const { data } = await adminClient()
     .from("exchanges")
-    .select("id, name, note, budget_preset, draw_mode, draw_at, organiser_tz, approval_required, invite_token, tint")
+    .select("id, name, note, budget_min_kobo, budget_max_kobo, draw_mode, draw_at, organiser_tz, approval_required, invite_token, tint")
     .eq("organiser_id", userId)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -167,10 +169,9 @@ for (const { name: width, viewport } of VIEWPORTS) {
         await page.screenshot({ path: `test-results/screenshots/exchange-basics-error-${width}.png`, fullPage: true });
         await fillBasics(page, "Book club gift swap", "One book you loved this year, wrapped.");
 
-        // S27 Budget and dates: empty Next flags every required field.
+        // S27 Budget and dates: a budget is set by default (the slider's DEFAULT_BUDGET), so empty Next
+        // only flags the dates. Join by and Gift day are both empty; Draw time has a default, and there is no gift time.
         await page.getByRole("button", { name: "Next", exact: true }).click();
-        await expect(page.getByText("Pick a budget so everyone spends about the same.")).toBeVisible();
-        // Join by and Gift day are both empty; Draw time has a default, and there is no gift time.
         await expect(page.getByText("Choose a date.")).toHaveCount(2);
         await expectNoAxeViolations(page);
         await page.screenshot({ path: `test-results/screenshots/exchange-dates-error-${width}.png`, fullPage: true });
@@ -207,7 +208,6 @@ for (const { name: width, viewport } of VIEWPORTS) {
         await expect(joinTrigger).toHaveText("Choose a date");
 
         // Join by after the gift day: the line goes under Join by, and the form keeps the values.
-        await page.getByRole("radio", { name: "₦5,000 to ₦10,000" }).check();
         await pickDate(page, "Join by", ymdIn(30));
         await pickDate(page, "Gift day", GIFT);
         await page.getByRole("button", { name: "Next", exact: true }).click();
@@ -276,7 +276,7 @@ for (const { name: width, viewport } of VIEWPORTS) {
         const review = page.getByRole("region", { name: "Check everything" });
         await expect(review).toContainText("Book club gift swap");
         await expect(review).toContainText("One book you loved this year, wrapped.");
-        await expect(review).toContainText("₦5,000 to ₦10,000");
+        await expect(review).toContainText("₦10,000 to ₦20,000");
         await expect(review).toContainText(`${joinLabel}, 6:00 pm`);
         await expect(review).toContainText(giftLabel);
         await expect(page.getByText("Nothing is sent until you tap Start exchange.")).toBeVisible();
@@ -296,7 +296,8 @@ for (const { name: width, viewport } of VIEWPORTS) {
         expect(exchange).toMatchObject({
           name: "Book club gift swap",
           note: "One book you loved this year, wrapped.",
-          budget_preset: "5k_10k",
+          budget_min_kobo: 1_000_000,
+          budget_max_kobo: 2_000_000,
           draw_mode: "at_join_by",
           organiser_tz: ZONE,
           approval_required: false,
@@ -307,7 +308,7 @@ for (const { name: width, viewport } of VIEWPORTS) {
         const today = formatDay(new Date(), ZONE);
         await expect(page.getByRole("heading", { level: 1, name: "Book club gift swap" })).toBeVisible();
         await expect(page.getByText("Only you so far.", { exact: true })).toBeVisible();
-        await expect(page.getByText(`Created by you on ${today} · Everyone spends ₦5,000 to ₦10,000`)).toBeVisible();
+        await expect(page.getByText(`Created by you on ${today} · Everyone spends ₦10,000 to ₦20,000`)).toBeVisible();
         await expect(page.getByRole("heading", { name: "Share the invite link" })).toBeVisible();
         await expect(page.getByText(`People can join until ${joinLabel}. Names need at least 3 people to draw.`)).toBeVisible();
         const inviteUrl = `${new URL(page.url()).origin}/i/${exchange?.invite_token}`;

@@ -1,3 +1,4 @@
+import { isOverBudgetCap, type BudgetRange } from "../money/budget";
 import { parseNairaInput } from "../money/naira";
 import { clampCodePoints, normaliseSingleLine } from "./text";
 
@@ -25,7 +26,7 @@ export type ItemInput = {
 };
 export type ItemErrors = {
   name?: "missing";
-  price?: "not-whole-naira" | "too-large";
+  price?: "not-whole-naira" | "too-large" | "over-budget";
   link?: "invalid";
 };
 
@@ -112,4 +113,12 @@ export function validateItemInput(raw: unknown): Validation<ItemInput, ItemError
 
   if (!price.ok || !link.ok || name === "") return { ok: false, errors };
   return { ok: true, value: { name, link: link.link, priceKobo: price.kobo, priority, note } };
+}
+
+// GC-021 the exchange_ideas hard price cap (owner decision 2026-12-14, option B): an item's price may
+// not exceed the exchange's budget maximum. Call this ONLY for an exchange_ideas item, never a
+// personal wishlist item — a personal list isn't tied to one exchange and may be attached to several
+// with different budgets. An open-ended or absent budget has nothing to cap against.
+export function budgetCapError(budget: BudgetRange | null, priceKobo: number | null): "over-budget" | undefined {
+  return priceKobo !== null && isOverBudgetCap(budget, priceKobo) ? "over-budget" : undefined;
 }

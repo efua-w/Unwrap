@@ -1,6 +1,6 @@
 import "server-only";
 import { fromView } from "@/features/exchanges/queries";
-import type { BudgetPreset } from "@/lib/money/budget";
+import type { BudgetRange } from "@/lib/money/budget";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/validation/wishlist";
 import { parseAssignmentState, parseBlockedReason, parseSummary } from "./format";
@@ -59,7 +59,7 @@ export async function getMyAssignment(exchangeId: string): Promise<MyAssignment 
 // What Reveal prints around the person: the exchange's name, budget and gift day. The page is for a giver whose exchange
 // is drawn (or whose gift day has passed): a cancelled, missing or not-yet-drawn exchange gives null, which shows S47.
 // WHY the state is read here and not assumed from the assignment: a cancelled exchange keeps its assignment rows.
-export type RevealExchange = { name: string; budget: BudgetPreset; giftDay: string };
+export type RevealExchange = { name: string; budget: BudgetRange | null; giftDay: string };
 
 export async function getRevealExchange(exchangeId: string): Promise<RevealExchange | null> {
   if (!isUuid(exchangeId)) return null;

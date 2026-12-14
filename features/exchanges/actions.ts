@@ -5,7 +5,7 @@ import { buildInviteUrl } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/validation/wishlist";
 import { fieldFromHint, isDrawMode, isHm, parseExchangeInput, type ErrorCode, type ExchangeErrors, type FieldKey } from "@/lib/validation/exchange";
-import { isBudgetPreset } from "@/lib/money/budget";
+import { isValidBudgetRange, type BudgetRange } from "@/lib/money/budget";
 import { isValidTimeZone } from "@/lib/dates/timezone";
 import { nextYmd, parseYmd, wallClockIn } from "@/lib/dates/format";
 import { instantFromWallClock } from "@/lib/dates/zoned";
@@ -16,6 +16,28 @@ import { repairHint } from "./repair";
 // Authorisation and every rule that needs the clock are the database's (plan §6); this does not
 // repeat them.
 
+// R1-7 (reviewer round 1, 2026-12-14): a typed wire shape, not `unknown`, so a caller sending the
+// wrong budget shape (the StartExchangeFlow.tsx bug the builder fixed in round 2 — a nested
+// `BudgetRange` instead of these two flat fields, silently saving "no budget" every time) fails to
+// typecheck instead of silently parsing as null. Matches the flat fields parseExchangeInput's own
+// parseBudget reads (lib/validation/exchange.ts), which mirror the database's own flat columns.
+// WHY still `unknown` inside parseExchangeInput itself: a Server Action's arguments are plain JSON
+// over the wire regardless of this type, so the runtime parse there stays the real validation; this
+// type only gives in-repo callers a compile-time check they didn't have before.
+export type CreateExchangeInput = {
+  name: string;
+  note: string;
+  budgetMinKobo: number | null;
+  budgetMaxKobo: number | null;
+  joinByDate: string;
+  drawMode: string;
+  drawTime: string;
+  giftDay: string;
+  timeZone: string;
+  takingPart: boolean;
+  approvalRequired: boolean;
+};
+
 export type CreateExchangeResult =
   | { ok: true; id: string }
   | { ok: false; reason: "invalid"; errors: ExchangeErrors }
@@ -24,7 +46,7 @@ export type CreateExchangeResult =
 // WHY 22023: create_exchange refuses bad input with invalid_parameter_value and the field as the hint.
 const INVALID_PARAMETER = "22023";
 
-export async function createExchange(input: unknown): Promise<CreateExchangeResult> {
+export async function createExchange(input: CreateExchangeInput): Promise<CreateExchangeResult> {
   const parsed = parseExchangeInput(input);
   if (!parsed.ok) {
     return Object.keys(parsed.errors).length > 0 ? { ok: false, reason: "invalid", errors: parsed.errors } : { ok: false, reason: "failed" };
@@ -37,7 +59,10 @@ export async function createExchange(input: unknown): Promise<CreateExchangeResu
   const { data, error } = await supabase.rpc("create_exchange", {
     p_name: v.name,
     p_note: v.note ?? "",
-    p_budget: v.budget,
+    // WHY the cast: create_exchange's SQL parameters are nullable integers (null = no budget), but
+    // Postgres doesn't expose scalar RPC-parameter nullability, so the generated type is always `number`.
+    p_budget_min_kobo: (v.budget?.minKobo ?? null) as number,
+    p_budget_max_kobo: (v.budget?.maxKobo ?? null) as number,
     p_join_by_date: v.joinByDate,
     p_draw_mode: v.drawMode,
     p_draw_time: v.drawTime,
@@ -75,7 +100,8 @@ export type ResetInviteResult =
 export type UpdateExchangeInput = {
   name: string;
   note: string;
-  budget: string;
+  /** null = no budget (owner decision 2026-12-14). */
+  budget: BudgetRange | null;
   joinByDate: string;
   drawMode: string;
   drawTime: string;
@@ -94,14 +120,14 @@ export async function updateExchange(exchangeId: string, input: UpdateExchangeIn
 
   // Basic input sanity (the database enforces the full rules; this only filters obviously bad values).
   const errors: ExchangeErrors = {};
-  if (!isBudgetPreset(input.budget)) errors.budget = "missing";
+  if (!isValidBudgetRange(input.budget)) errors.budget = "missing";
   if (!parseYmd(input.joinByDate)) errors.joinBy = "missing";
   if (!parseYmd(input.giftDay)) errors.giftDay = "missing";
   const drawMode = isDrawMode(input.drawMode) ? input.drawMode : null;
   if (!drawMode) errors.joinBy = "missing";
   if (drawMode === "at_join_by" && !isHm(input.drawTime)) errors.drawTime = "missing";
   if (Object.keys(errors).length > 0) return { ok: false, reason: "invalid", errors };
-  if (!isBudgetPreset(input.budget) || !drawMode) return { ok: false, reason: "failed" };
+  if (!drawMode) return { ok: false, reason: "failed" };
   if (!isValidTimeZone(input.timeZone)) return { ok: false, reason: "failed" };
 
   const supabase = await createClient();
@@ -112,7 +138,9 @@ export async function updateExchange(exchangeId: string, input: UpdateExchangeIn
     p_exchange: exchangeId,
     p_name: input.name,
     p_note: input.note || "",
-    p_budget: input.budget,
+    // WHY the cast: see createExchange above — same generated-type limitation for nullable budget.
+    p_budget_min_kobo: (input.budget?.minKobo ?? null) as number,
+    p_budget_max_kobo: (input.budget?.maxKobo ?? null) as number,
     p_join_by_date: input.joinByDate,
     p_draw_mode: drawMode,
     p_draw_time: drawMode === "at_join_by" ? input.drawTime : "00:00",

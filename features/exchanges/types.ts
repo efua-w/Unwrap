@@ -1,6 +1,6 @@
 import type { ExchangeTint } from "@/components/ui/ExchangeTag";
 import type { Database } from "@/lib/supabase/database.types";
-import type { BudgetPreset } from "@/lib/money/budget";
+import type { BudgetRange } from "@/lib/money/budget";
 import type { DrawMode } from "@/lib/validation/exchange";
 
 export type { DrawMode, ExchangeTint };
@@ -20,6 +20,8 @@ export type Schedule = {
 export type ExchangeListItem = Schedule & {
   id: string;
   name: string;
+  /** null = no budget (owner decision 2026-12-14). Organiser-only use: whether Home's Nudge action applies. */
+  budget: BudgetRange | null;
   tint: ExchangeTint;
   /** True when the viewer started it. */
   isOrganiser: boolean;
@@ -52,7 +54,7 @@ export type OrganiserExchange = Schedule & {
   id: string;
   name: string;
   note: string | null;
-  budget: BudgetPreset;
+  budget: BudgetRange | null;
   tint: ExchangeTint;
   takingPart: boolean;
   peopleCount: number;
@@ -77,7 +79,7 @@ export type ExchangeForEdit = {
   id: string;
   name: string;
   note: string | null;
-  budget: BudgetPreset;
+  budget: BudgetRange | null;
   joinByAt: string;
   drawMode: DrawMode;
   drawAt: string | null;
@@ -95,7 +97,7 @@ export type MemberExchange = Schedule & {
   id: string;
   name: string;
   note: string | null;
-  budget: BudgetPreset;
+  budget: BudgetRange | null;
   tint: ExchangeTint;
   organiserName: string;
   people: PersonLine[];

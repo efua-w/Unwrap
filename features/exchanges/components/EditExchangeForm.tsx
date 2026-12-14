@@ -13,7 +13,7 @@ import { CheckboxGroup } from "@/components/ui/CheckboxGroup";
 import { useToast } from "@/components/ui/Toast";
 import { localTodayYmd } from "@/lib/dates/calendar";
 import { wallClockIn } from "@/lib/dates/format";
-import { isBudgetPreset } from "@/lib/money/budget";
+import { isValidBudgetRange } from "@/lib/money/budget";
 import {
   validateBasics,
   validateBudgetAndDates,
@@ -77,12 +77,17 @@ function toFormState(exchange: ExchangeForEdit, timeZone: string): ExchangeField
   };
 }
 
+function sameBudget(a: ExchangeFieldsState["budget"], b: ExchangeFieldsState["budget"]): boolean {
+  if (a === null || b === null) return a === b;
+  return a.minKobo === b.minKobo && a.maxKobo === b.maxKobo;
+}
+
 // Deep equality check for two form states (to detect no-change saves).
 function isSameState(a: ExchangeFieldsState, b: ExchangeFieldsState): boolean {
   return (
     a.name === b.name &&
     a.note === b.note &&
-    a.budget === b.budget &&
+    sameBudget(a.budget, b.budget) &&
     a.joinByDate === b.joinByDate &&
     a.giftDay === b.giftDay &&
     a.drawMode === b.drawMode &&
@@ -189,7 +194,7 @@ export function EditExchangeForm({ exchangeId, initial, timeZone }: Props) {
     const datesErrors =
       locked
         ? // After draw: only validate the unlocked fields (budget and gift day).
-          isBudgetPreset(form.budget)
+          isValidBudgetRange(form.budget)
           ? form.giftDay
             ? // WHY (GCO-010, owner Q9): while joining is reopened the join-by is editable; the database checks it is ahead and before the gift day.
               initial.joinByReopened && !form.joinByDate
@@ -199,7 +204,7 @@ export function EditExchangeForm({ exchangeId, initial, timeZone }: Props) {
           : { budget: "missing" as const }
         : validateBudgetAndDates(
             {
-              budget: isBudgetPreset(form.budget) ? form.budget : null,
+              budget: form.budget,
               joinByDate: form.joinByDate,
               drawMode: form.drawMode,
               drawTime: form.drawTime,

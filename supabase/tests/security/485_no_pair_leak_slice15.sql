@@ -65,8 +65,8 @@ language plpgsql as $$
 declare
   v uuid;
 begin
-  insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, gift_day, organiser_tz, tint)
-  values (p_org, p_name, '10k_20k', p_join_by, 'organiser_chooses', p_gift, 'Africa/Lagos', 'clay')
+  insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, gift_day, organiser_tz, tint)
+  values (p_org, p_name, 1000000, 2000000, p_join_by, 'organiser_chooses', p_gift, 'Africa/Lagos', 'clay')
   returning id into v;
   insert into public.exchange_members (exchange_id, user_id, taking_part, joined_at)
   values (v, p_org, false, now() - interval '300 days');

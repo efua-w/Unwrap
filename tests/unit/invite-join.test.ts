@@ -13,7 +13,8 @@ const previewRaw = {
   exchange_name: "Family Christmas 2026",
   tint: "clay",
   inviter_name: "Amaka Obi",
-  budget_preset: "10k_20k",
+  budget_min_kobo: 1_000_000,
+  budget_max_kobo: 2_000_000,
   join_by_at: "2026-11-27T17:00:00+00:00",
   gift_day: "2026-12-24",
   joined_count: 5,
@@ -31,7 +32,8 @@ const joinRaw = {
   exchange_name: "Church choir Kris Kringle",
   tint: "mint",
   organiser_name: "Ngozi Eze",
-  budget_preset: "5k_10k",
+  budget_min_kobo: 500_000,
+  budget_max_kobo: 1_000_000,
   join_by_at: "2026-11-27T17:00:00+00:00",
   draw_mode: "at_join_by",
   draw_at: "2026-11-27T17:00:00+00:00",
@@ -107,7 +109,7 @@ describe("parseInvitePreview (GC-002: exactly the thirteen keys, nothing else)",
       exchangeName: "Family Christmas 2026",
       tint: "clay",
       inviterName: "Amaka Obi",
-      budget: "10k_20k",
+      budget: { minKobo: 1_000_000, maxKobo: 2_000_000 },
       joinByAt: "2026-11-27T17:00:00+00:00",
       giftDay: "2026-12-24",
       joinedCount: 5,
@@ -149,10 +151,15 @@ describe("parseInvitePreview (GC-002: exactly the thirteen keys, nothing else)",
     expect(parseInvitePreview([])).toBeNull();
     expect(parseInvitePreview("x")).toBeNull();
   });
+  it("refuses a budget shape the database never sends (a max with no minimum, or wrong types)", () => {
+    expect(parseInvitePreview({ ...previewRaw, budget_min_kobo: "1m" })).toBeNull();
+    expect(parseInvitePreview({ ...previewRaw, budget_max_kobo: "1m" })).toBeNull();
+    expect(parseInvitePreview({ ...previewRaw, budget_min_kobo: null, budget_max_kobo: 1_000_000 })).toBeNull();
+    expect(parseInvitePreview({ ...previewRaw, budget_min_kobo: null, budget_max_kobo: null })?.budget).toBeNull();
+  });
   it.each([
     ["status", "gone"],
     ["tint", "red"],
-    ["budget_preset", "1m"],
     ["join_by_at", "not a date"],
     ["gift_day", "24 Dec"],
     ["joined_count", "5"],

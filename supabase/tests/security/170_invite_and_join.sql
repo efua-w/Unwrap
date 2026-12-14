@@ -103,8 +103,8 @@ create function pg_temp.mk(
   approval text default 'false'
 ) returns text
 language sql as $$
-  select format('select public.create_exchange(%L, %L, %L, current_date + 10, %L, %L, current_date + 20, %L, %s, %s)',
-    p_name, p_note, '10k_20k', mode, '18:00', 'Africa/Lagos', taking, approval)
+  select format('select public.create_exchange(%L, %L, %s, %s, current_date + 10, %L, %L, current_date + 20, %L, %s, %s)',
+    p_name, p_note, 1000000, 2000000, mode, '18:00', 'Africa/Lagos', taking, approval)
 $$;
 
 -- No passwords, no real addresses: the .test TLD can never reach an inbox.
@@ -235,7 +235,7 @@ select is(
 select is(
   pg_temp.val_as(null, format($$(select string_agg(k, ',' order by k collate "C") from jsonb_object_keys(public.get_invite_preview(%L)) k)$$,
     current_setting('test.tok_a'))),
-  'budget_preset,can_ask,cancelled_at,closed_at,draw_at,draw_mode,exchange_name,gift_day,inviter_name,join_by_at,joined_count,status,tint',
+  'budget_max_kobo,budget_min_kobo,can_ask,cancelled_at,closed_at,draw_at,draw_mode,exchange_name,gift_day,inviter_name,join_by_at,joined_count,status,tint',
   'the preview has exactly these keys and no others');
 
 -- 7-10. What the preview says for an open exchange; the count excludes the organiser, a person who left and
@@ -243,10 +243,11 @@ select is(
 select is(
   pg_temp.pv(null, current_setting('test.tok_a'), 'status') || '/' || pg_temp.pv(null, current_setting('test.tok_a'), 'exchange_name')
   || '/' || pg_temp.pv(null, current_setting('test.tok_a'), 'inviter_name')
-  || '/' || pg_temp.pv(null, current_setting('test.tok_a'), 'budget_preset')
+  || '/' || pg_temp.pv(null, current_setting('test.tok_a'), 'budget_min_kobo')
+  || '/' || pg_temp.pv(null, current_setting('test.tok_a'), 'budget_max_kobo')
   || '/' || (pg_temp.pv(null, current_setting('test.tok_a'), 'gift_day') = (current_date + 20)::text)::text,
-  'open/T170 Open/Ada/10k_20k/true',
-  'the preview of an open exchange has the status, name, inviter, budget and gift day');
+  'open/T170 Open/Ada/1000000/2000000/true',
+  'the preview of an open exchange has the status, name, inviter, budget range and gift day');
 select is(pg_temp.pv(null, current_setting('test.tok_a'), 'joined_count'), '1',
   'joined_count is the active members other than the organiser (not the organiser, not the person who left or was removed)');
 select is(pg_temp.pv(null, current_setting('test.tok_j'), 'joined_count'), '0',
@@ -295,7 +296,7 @@ select is(
 select is(
   pg_temp.val_as(pg_temp.u(3), format($$(select string_agg(k, ',' order by k collate "C") from jsonb_object_keys(public.get_join_details(%L)) k)$$,
     current_setting('test.tok_a'))),
-  'budget_preset,can_ask,draw_at,draw_mode,exchange_id,exchange_name,gift_day,join_by_at,note,organiser_name,people,status,tint,viewer',
+  'budget_max_kobo,budget_min_kobo,can_ask,draw_at,draw_mode,exchange_id,exchange_name,gift_day,join_by_at,note,organiser_name,people,status,tint,viewer',
   'the join details have exactly these keys');
 select is(
   pg_temp.val_as(pg_temp.u(3), format($$(select string_agg(e->>'name' || ':' || (e->>'is_organiser'), ',') from jsonb_array_elements(public.get_join_details(%L)->'people') e)$$,

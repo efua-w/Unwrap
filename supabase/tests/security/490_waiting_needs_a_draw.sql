@@ -53,11 +53,11 @@ end $fx$;
 
 do $fx$ begin
   perform pg_temp.val_as(pg_temp.u(1), format(
-    'public.create_exchange(%L, null, %L, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
-    'T490 Never', '10k_20k', 'organiser_chooses', '18:00', 'Africa/Lagos'));
+    'public.create_exchange(%L, null, %s, %s, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
+    'T490 Never', 1000000, 2000000, 'organiser_chooses', '18:00', 'Africa/Lagos'));
   perform pg_temp.val_as(pg_temp.u(1), format(
-    'public.create_exchange(%L, null, %L, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
-    'T490 Drawn', '10k_20k', 'organiser_chooses', '18:00', 'Africa/Lagos'));
+    'public.create_exchange(%L, null, %s, %s, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
+    'T490 Drawn', 1000000, 2000000, 'organiser_chooses', '18:00', 'Africa/Lagos'));
   perform set_config('request.jwt.claims', '', true);
   perform set_config('test.ex_n', (select id::text from public.exchanges where name = 'T490 Never'), true);
   perform set_config('test.ex_d', (select id::text from public.exchanges where name = 'T490 Drawn'), true);

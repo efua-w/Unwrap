@@ -111,8 +111,11 @@ Deno.serve(async (request) => {
             return { ...r, export_file: file };
           }
           if (r.template === "E22" && typeof r.exchange_id === "string") {
-            const x = await restFirst("exchanges", `id=eq.${encodeURIComponent(r.exchange_id)}&select=budget_preset,gift_day`);
-            return { ...r, budget_preset: x?.budget_preset ?? null, gift_day: x?.gift_day ?? null };
+            const x = await restFirst(
+              "exchanges",
+              `id=eq.${encodeURIComponent(r.exchange_id)}&select=budget_min_kobo,budget_max_kobo,gift_day`,
+            );
+            return { ...r, budget_min_kobo: x?.budget_min_kobo ?? null, budget_max_kobo: x?.budget_max_kobo ?? null, gift_day: x?.gift_day ?? null };
           }
           return raw;
         }),

@@ -10,7 +10,7 @@ import { DetailRows } from "@/features/joining/components/DetailRows";
 import { firstName, JOIN_COPY } from "@/features/joining/copy";
 import { formatDay, formatDayTime, formatTime, formatYmdDay, zoneShortName } from "@/lib/dates/format";
 import { budgetLabel } from "@/lib/money/budget";
-import { EXCHANGE_COPY } from "../copy";
+import { EXCHANGE_COPY, withSpendsLine } from "../copy";
 import { NEVER_DRAWN_COPY } from "../finish-copy";
 import type { MemberExchange } from "../types";
 import { ExchangeDetailHeader } from "./ExchangeDetailHeader";
@@ -30,6 +30,7 @@ type Props = {
 // WHY no "not available" here: the page only renders this for an active member.
 export function ExchangeMemberView({ exchange, timeZone }: Props) {
   const copy = EXCHANGE_COPY.detail;
+  const budget = budgetLabel(exchange.budget);
   const manual = exchange.drawMode === "organiser_chooses" || exchange.drawAt === null;
   const organiserFirst = firstName(exchange.organiserName);
   const drawAt = exchange.drawAt ? new Date(exchange.drawAt) : null;
@@ -82,7 +83,7 @@ export function ExchangeMemberView({ exchange, timeZone }: Props) {
             </p>
           )}
           <p className="text-body-sm-regular text-text-muted">
-            {copy.organisedBy(exchange.organiserName)} · {copy.spends(budgetLabel(exchange.budget))}
+            {withSpendsLine(copy.organisedBy(exchange.organiserName), budget === null ? null : copy.spends(budget))}
           </p>
         </ExchangeDetailHeader>
 

@@ -55,8 +55,8 @@ language plpgsql as $$
 declare
   v uuid;
 begin
-  insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
-  values (p_org, p_name, '10k_20k', p_join_by, p_mode, case when p_mode = 'at_join_by' then p_join_by end, p_gift, p_tz, 'clay')
+  insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
+  values (p_org, p_name, 1000000, 2000000, p_join_by, p_mode, case when p_mode = 'at_join_by' then p_join_by end, p_gift, p_tz, 'clay')
   returning id into v;
   insert into public.exchange_members (exchange_id, user_id, taking_part, joined_at)
   values (v, p_org, false, now() - interval '30 days');
@@ -430,10 +430,12 @@ select is(
 -- known columns.
 select ok(
   (select count(*) = 4 and bool_and(case c ->> 'template'
-            when 'E23' then c ->> 'join_by_at' is not null and c ->> 'gift_day' is null and c ->> 'budget_preset' is null
+            when 'E23' then c ->> 'join_by_at' is not null and c ->> 'gift_day' is null and c ->> 'budget_min_kobo' is null
+                            and c ->> 'budget_max_kobo' is null
                             and c ->> 'people_count' is null and c ->> 'revealed' is null and c ->> 'other_name' is null
                             and c ->> 'draw_mode' is null and c ->> 'draw_at' is null and c ->> 'note' is null and c ->> 'invite_token' is null
-            when 'E24' then c ->> 'gift_day' is not null and c ->> 'budget_preset' is not null and c ->> 'join_by_at' is null
+            when 'E24' then c ->> 'gift_day' is not null and c ->> 'budget_min_kobo' is not null and c ->> 'budget_max_kobo' is not null
+                            and c ->> 'join_by_at' is null
                             and c ->> 'people_count' is null and c ->> 'revealed' is not null and c ->> 'other_name' is null
                             and c ->> 'draw_mode' is null and c ->> 'draw_at' is null and c ->> 'note' is null and c ->> 'invite_token' is null
             else false end)
@@ -443,8 +445,8 @@ select ok(
        where c ->> 'template' = 'E24' and c ->> 'exchange_name' like 'T390%') = 'Quin:false|Tola:true'
   and not exists (select 1 from jsonb_array_elements(current_setting('test.claim1')::jsonb) c, jsonb_object_keys(c) k
                   where k not in ('id', 'template', 'to_email', 'to_name', 'to_timezone', 'exchange_id', 'exchange_name', 'other_name',
-                                  'invite_token', 'attempts', 'budget_preset', 'join_by_at', 'gift_day', 'note', 'draw_mode', 'draw_at',
-                                  'people_count', 'revealed'))
+                                  'invite_token', 'attempts', 'budget_min_kobo', 'budget_max_kobo', 'join_by_at', 'gift_day', 'note',
+                                  'draw_mode', 'draw_at', 'people_count', 'revealed'))
   and not exists (select 1 from jsonb_array_elements(current_setting('test.claim1')::jsonb) c, jsonb_each_text(c) kv
                   where kv.key <> 'to_email' and kv.value like '%@%'),
   'E23 and E24 carry only what their boards show, E24 the reader''s own reveal flag, no other person and no other address');

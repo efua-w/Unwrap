@@ -1,5 +1,5 @@
 import type { ExchangeTint } from "@/components/ui/ExchangeTag";
-import type { BudgetPreset } from "@/lib/money/budget";
+import type { BudgetRange } from "@/lib/money/budget";
 
 // WHY these types and no more (core security rule, GC-002, GC-009): the signed-out preview has no field
 // for a person other than the inviter, an id, the token, the note or an email. The join view has names
@@ -13,7 +13,7 @@ export type InvitePreview = {
   exchangeName: string;
   tint: ExchangeTint;
   inviterName: string;
-  budget: BudgetPreset;
+  budget: BudgetRange | null;
   /** ISO instant. */
   joinByAt: string;
   /** "2026-12-24": a date only, shown as stored. */
@@ -44,7 +44,7 @@ export type JoinDetails = {
   exchangeName: string;
   tint: ExchangeTint;
   organiserName: string;
-  budget: BudgetPreset;
+  budget: BudgetRange | null;
   joinByAt: string;
   drawMode: "at_join_by" | "organiser_chooses";
   /** Null when the organiser draws names themselves. */

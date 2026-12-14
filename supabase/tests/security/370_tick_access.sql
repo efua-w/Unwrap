@@ -153,7 +153,7 @@ select ok(
 select is(
   pg_get_function_result('public.claim_due_emails(integer)'::regprocedure),
   'TABLE(id uuid, template text, to_email text, to_name text, to_timezone text, exchange_id uuid, exchange_name text, other_name text, '
-  || 'invite_token text, attempts integer, budget_preset text, join_by_at timestamp with time zone, gift_day date, note text, '
+  || 'invite_token text, attempts integer, budget_min_kobo integer, budget_max_kobo integer, join_by_at timestamp with time zone, gift_day date, note text, '
   || 'draw_mode text, draw_at timestamp with time zone, people_count integer, revealed boolean)',
   'the claim returns its old columns and one more, revealed: no pair, no giver, no receiver, no second address');
 

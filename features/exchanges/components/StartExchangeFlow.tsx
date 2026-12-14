@@ -11,7 +11,7 @@ import { RadioGroup } from "@/components/ui/RadioGroup";
 import { Sheet } from "@/components/ui/Sheet";
 import { localTodayYmd } from "@/lib/dates/calendar";
 import { formatHm, formatYmdDay, wallClockIn } from "@/lib/dates/format";
-import { budgetLabel, isBudgetPreset } from "@/lib/money/budget";
+import { budgetLabel } from "@/lib/money/budget";
 import {
   validateBasics,
   validateBudgetAndDates,
@@ -22,6 +22,7 @@ import { createExchange } from "../actions";
 import { EXCHANGE_COPY, TAKING_PART_OPTIONS, WHO_CAN_JOIN_OPTIONS } from "../copy";
 import {
   BasicsFields,
+  DEFAULT_BUDGET,
   DatesFields,
   FOCUS_ORDER,
   INPUT_NAME,
@@ -42,7 +43,7 @@ type FormState = ExchangeFieldsState & {
 const INITIAL: FormState = {
   name: "",
   note: "",
-  budget: "",
+  budget: DEFAULT_BUDGET,
   joinByDate: "",
   giftDay: "",
   drawMode: "at_join_by",
@@ -97,7 +98,10 @@ export function StartExchangeFlow() {
   }
 
   function touched(): boolean {
-    return [form.name, form.note, form.budget, form.joinByDate, form.giftDay].some((v) => v.trim() !== "");
+    const textTouched = [form.name, form.note, form.joinByDate, form.giftDay].some((v) => v.trim() !== "");
+    const budgetTouched =
+      form.budget === null || form.budget.minKobo !== DEFAULT_BUDGET.minKobo || form.budget.maxKobo !== DEFAULT_BUDGET.maxKobo;
+    return textTouched || budgetTouched;
   }
 
   function close() {
@@ -108,7 +112,6 @@ export function StartExchangeFlow() {
 
   async function submit() {
     if (busy || !online) return;
-    if (!isBudgetPreset(form.budget)) return;
     setFailed(false);
     setBusy(true);
     let leaving = false;
@@ -116,7 +119,12 @@ export function StartExchangeFlow() {
       const result = await createExchange({
         name: form.name,
         note: form.note,
-        budget: form.budget,
+        // WHY flat fields, not a nested `budget`: parseExchangeInput's parseBudget reads
+        // budgetMinKobo/budgetMaxKobo (the same shape the database's own flat columns use), not a
+        // BudgetRange object. A bug here silently sent `budget: form.budget`, which parseBudget could
+        // not read, so every exchange saved with no budget regardless of what the slider showed.
+        budgetMinKobo: form.budget?.minKobo ?? null,
+        budgetMaxKobo: form.budget?.maxKobo ?? null,
         joinByDate: form.joinByDate,
         drawMode: form.drawMode,
         drawTime: form.drawTime,
@@ -167,7 +175,7 @@ export function StartExchangeFlow() {
     if (step === 2) {
       const found = validateBudgetAndDates(
         {
-          budget: isBudgetPreset(form.budget) ? form.budget : null,
+          budget: form.budget,
           joinByDate: form.joinByDate,
           drawMode: form.drawMode,
           drawTime: form.drawTime,
@@ -311,7 +319,7 @@ function Review({
   const rows: Array<[string, string]> = [
     [copy.name, form.name.trim()],
     ...(form.note.trim() === "" ? [] : ([[copy.note, form.note.trim()]] as Array<[string, string]>)),
-    [copy.budget, isBudgetPreset(form.budget) ? budgetLabel(form.budget) : ""],
+    [copy.budget, budgetLabel(form.budget) ?? EXCHANGE_COPY.flow.dates.budgetToggleOff],
     [copy.joinBy, auto ? autoMoment : copy.endOfDay(joinDay)],
     [copy.namesDrawn, auto ? autoMoment : copy.whenReady],
     [copy.gifts, formatYmdDay(form.giftDay) ?? ""],

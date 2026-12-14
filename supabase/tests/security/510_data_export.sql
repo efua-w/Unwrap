@@ -117,11 +117,11 @@ declare
   v_asg uuid;
 begin
   perform set_config('request.jwt.claims', '', true);
-  insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, gift_day, organiser_tz, tint, approval_required)
-  values (pg_temp.u(2), 'T510 Family', '10k_20k', now() + interval '5 days', 'organiser_chooses', current_date + 20, 'Africa/Lagos', 'clay', true)
+  insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, gift_day, organiser_tz, tint, approval_required)
+  values (pg_temp.u(2), 'T510 Family', 1000000, 2000000, now() + interval '5 days', 'organiser_chooses', current_date + 20, 'Africa/Lagos', 'clay', true)
   returning id into v_x1;
-  insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, gift_day, organiser_tz, tint, approval_required)
-  values (pg_temp.u(1), 'T510 Mine', '10k_20k', now() + interval '5 days', 'organiser_chooses', current_date + 20, 'Africa/Lagos', 'clay', true)
+  insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, gift_day, organiser_tz, tint, approval_required)
+  values (pg_temp.u(1), 'T510 Mine', 1000000, 2000000, now() + interval '5 days', 'organiser_chooses', current_date + 20, 'Africa/Lagos', 'clay', true)
   returning id into v_x2;
   perform pg_temp.mem(v_x1, 2, false, now() - interval '300 days');
   v_ada := pg_temp.mem(v_x1, 1, true, now() - interval '30 days');

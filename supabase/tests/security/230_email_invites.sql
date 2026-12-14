@@ -57,10 +57,12 @@ language sql as $$
   select format('select public.send_email_invite(%L, %L)', ex, addr)
 $$;
 
+-- WHY two budget literals (owner decision 2026-12-14, reversing the fixed-presets decision): a free
+-- min/max range in kobo; '10k_20k' becomes the default ₦10,000-₦20,000 range (1000000, 2000000 kobo).
 create function pg_temp.mk(p_name text, mode text default 'at_join_by', approval text default 'false') returns text
 language sql as $$
-  select format('select public.create_exchange(%L, null, %L, current_date + 10, %L, %L, current_date + 20, %L, true, %s)',
-    p_name, '10k_20k', mode, '18:00', 'Africa/Lagos', approval)
+  select format('select public.create_exchange(%L, null, %L, %L, current_date + 10, %L, %L, current_date + 20, %L, true, %s)',
+    p_name, '1000000', '2000000', mode, '18:00', 'Africa/Lagos', approval)
 $$;
 
 -- No passwords, no real addresses: the .test TLD can never reach an inbox.

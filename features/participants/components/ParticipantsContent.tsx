@@ -110,8 +110,10 @@ export async function ParticipantsContent({ id, viewerId, viewerName }: { id: st
         // WHY (GCO-007 Edge, owner Q15): once names are drawn, Remove also fixes the pairs, and its sheet says so.
         drawn={exchange.state === "drawn" || exchange.state === "event_passed"}
         // WHY no Nudge once names are drawn (GCO-008): the database refuses it then, and "Remove" now also works after the draw.
+        // WHY no Nudge without a budget (owner decision 2026-12-14): the Nudge action is removed for a no-budget
+        // exchange (readiness tracking itself still shows, via the Need a wishlist / Ready sections).
         nudge={
-          readiness && !(exchange.state === "drawn" || exchange.state === "event_passed")
+          readiness && exchange.budget !== null && !(exchange.state === "drawn" || exchange.state === "event_passed")
             ? {
                 organiserFirst: firstName(viewerName),
                 drawDay: exchange.drawMode === "at_join_by" && exchange.drawAt ? formatDay(new Date(exchange.drawAt), timeZone) : null,

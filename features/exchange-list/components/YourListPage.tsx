@@ -13,7 +13,7 @@ import { useToast } from "@/components/ui/Toast";
 import { removeWishlistItem } from "@/features/wishlists/actions";
 import { ItemSheet, type ItemSheetActions } from "@/features/wishlists/components/ItemSheet";
 import { WISHLIST_COPY } from "@/features/wishlists/copy";
-import type { BudgetPreset } from "@/lib/money/budget";
+import type { BudgetRange } from "@/lib/money/budget";
 import {
   addIdeaItem,
   attachWishlistToExchange,
@@ -34,6 +34,7 @@ import {
   itemSheetAttachedNote,
   LIST_COPY,
   priceHelper,
+  priceOverBudget,
   reattachedToast,
   removeTitle,
   restoredToast,
@@ -50,7 +51,7 @@ type Props = {
   mode: ListMode;
   /** Participant only: the page was reached from Join, so Skip for now and the You're in page apply (Q11). */
   fromJoin: boolean;
-  exchange: { id: string; name: string; tint: ExchangeTint; budget: BudgetPreset; afterDraw: boolean };
+  exchange: { id: string; name: string; tint: ExchangeTint; budget: BudgetRange | null; afterDraw: boolean };
   myList: MyExchangeList;
   ideas: MyIdeas;
   /** The row for an attached wishlist or kept list ("6 items · updated Sat 31 Oct"). */
@@ -616,6 +617,7 @@ export function YourListPage({
         onSaved={onItemSaved}
         description={itemSheet.note}
         priceHelper={priceHelper(exchange.budget)}
+        priceCapError={priceOverBudget(exchange.budget)}
       />
     </div>
   );

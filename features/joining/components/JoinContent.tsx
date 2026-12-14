@@ -6,7 +6,7 @@ import { LocalDateTime } from "@/components/ui/LocalDateTime";
 import { EXCHANGE_COPY } from "@/features/exchanges/copy";
 import { lastJoinDay } from "@/features/exchanges/timeline";
 import { formatDay, formatYmdDay, zoneShortName } from "@/lib/dates/format";
-import { budgetLabel, type BudgetPreset } from "@/lib/money/budget";
+import { budgetLabel, type BudgetRange } from "@/lib/money/budget";
 import { INVITE_COPY, JOIN_COPY, firstName, joinedCountLine } from "../copy";
 import type { JoinPerson } from "../types";
 import { DetailRows } from "./DetailRows";
@@ -24,7 +24,7 @@ export type JoinFacts = {
   tint: ExchangeTint;
   /** The organiser, who is also the inviter. */
   organiserName: string;
-  budget: BudgetPreset;
+  budget: BudgetRange | null;
   joinByAt: string;
   drawMode: "at_join_by" | "organiser_chooses";
   /** Null when the organiser draws names themselves. */
@@ -88,7 +88,7 @@ export function JoinContent({ facts, audience, timeZone }: { facts: JoinFacts; a
       <DetailRows
         zoneLine={INVITE_COPY.zoneLine(zoneShortName(new Date(facts.joinByAt), timeZone))}
         rows={[
-          { label: INVITE_COPY.budget, value: budget },
+          ...(budget !== null ? [{ label: INVITE_COPY.budget, value: budget }] : []),
           {
             label: INVITE_COPY.joinBy,
             value:

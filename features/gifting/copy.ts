@@ -13,7 +13,12 @@ export const GIFT_COPY = {
   // pending: the board shows the name while loading, but the name is never in the server HTML (slice-10 AC-12, owner B3).
   loadingTitle: "Their wishlist",
   // Board: "You're buying for Kemi Bello. Spend ₦15,000 to ₦25,000. Gifts are exchanged on Sat 19 Dec."
-  intro: (full: string, spend: string, gift: string) => `You're buying for ${full}. Spend ${spend}. Gifts are exchanged on ${gift}.`,
+  // `spend` is null for a no-budget exchange (owner decision 2026-12-14): the "Spend ..." sentence is
+  // dropped entirely, never replaced with placeholder text.
+  intro: (full: string, spend: string | null, gift: string) =>
+    spend === null
+      ? `You're buying for ${full}. Gifts are exchanged on ${gift}.`
+      : `You're buying for ${full}. Spend ${spend}. Gifts are exchanged on ${gift}.`,
   recentFirst: "Recently changed first",
   // Board: "Only you can see what you mark. Kemi never will."
   hint: (first: string) => `Only you can see what you mark. ${first} never will.`,
@@ -26,7 +31,9 @@ export const GIFT_COPY = {
   noListTitle: (first: string) => `${first} hasn't added a wishlist yet`,
   // WHY not the board's "{organiser} can send a reminder. Until then, ...": nudges are refused once names are drawn, so the
   // line would promise something the organiser cannot do (owner decision 2026-11-23). Pending approval in copy-pending.
-  noListBody: "The budget is your best guide for now.",
+  // `spend` is null for a no-budget exchange (owner decision 2026-12-14): the line must drop every mention of budget, not
+  // just swap in placeholder text, the same rule as `intro`/`cardSub` above. Pending approval in copy-pending.
+  noListBody: (spend: string | null, gift: string) => (spend === null ? `Check back closer to ${gift}.` : "The budget is your best guide for now."),
 
   // Error (board Exchange-Wishlist-error). The name only after an earlier successful load (owner B3).
   loadError: (first: string) => `We couldn't load ${first}'s wishlist. Nothing you marked is lost.`,
@@ -77,5 +84,6 @@ export const GIFT_COPY = {
   cardTitle: (first: string) => `You're buying for ${first}.`,
   // Never seen or read: the card holds its place invisibly while the name loads.
   cardTitleLoading: "You're buying for someone.",
-  cardSub: (spend: string, gift: string) => `Spend ${spend}. Gifts are exchanged on ${gift}.`,
+  cardSub: (spend: string | null, gift: string) =>
+    spend === null ? `Gifts are exchanged on ${gift}.` : `Spend ${spend}. Gifts are exchanged on ${gift}.`,
 } as const;

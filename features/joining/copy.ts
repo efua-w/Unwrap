@@ -25,7 +25,10 @@ export const INVITE_COPY = {
     // Pending: the board shows only the automatic draw; this is the organiser-draws variant.
     drawnManual: (organiserFirstName: string) =>
       `When ${organiserFirstName} is ready, we draw names. Only you see who you're buying for.`,
-    buy: (budget: string, giftDay: string) => `Buy one gift within ${budget} and bring it on ${giftDay}.`,
+    // `budget` null for a no-budget exchange (owner decision 2026-12-14): the budget clause is
+    // dropped entirely, never replaced with placeholder text.
+    buy: (budget: string | null, giftDay: string) =>
+      budget === null ? `Buy a gift and bring it on ${giftDay}.` : `Buy one gift within ${budget} and bring it on ${giftDay}.`,
   },
   // Board: sits under the privacy line.
   emailLine: (organiserFirstName: string) => `${organiserFirstName}, the organiser, can see your email address.`,

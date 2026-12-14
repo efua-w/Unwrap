@@ -5,7 +5,7 @@
 
 import { EXCHANGE_COPY } from "@/features/exchanges/copy";
 import { itemCountLabel } from "@/features/wishlists/copy";
-import { budgetLabel, type BudgetPreset } from "@/lib/money/budget";
+import { budgetCapRange, budgetLabel, type BudgetRange } from "@/lib/money/budget";
 import type { ListMode, ListSource } from "./types";
 
 const q = (name: string) => `'${name}'`;
@@ -92,18 +92,31 @@ export const removeLabel = (name: string) => `Remove ${name}`;
 // "Gifts here cost ₦5,000 to ₦10,000, so ideas in that range help most." (Joining-Attach-*, the join flow
 // only) and "Everyone spends ₦10,000 to ₦20,000, ..." (Org-List-* and My-List-*). WHY the top preset reads "more than":
 // budgetLabel gives "Above ₦50,000", which does not follow "cost" or "spends". Pending (copy-pending).
-export function budgetPhrase(budget: BudgetPreset): string {
-  return budgetLabel(budget).replace(/^Above /, "more than ");
+export function budgetPhrase(budget: BudgetRange): string {
+  return budgetLabel(budget)!.replace(/^Above /, "more than ");
 }
 
-export function budgetGuide(wording: "join" | "app", budget: BudgetPreset): string {
+// `budget` null (no budget set, owner decision 2026-12-14) drops the "Gifts here cost ..." sentence
+// entirely: the intro is the plain pick line with no mention of budget.
+export function budgetGuide(wording: "join" | "app", budget: BudgetRange | null): string {
+  if (budget === null) return LIST_COPY.pickIntro;
   const phrase = budgetPhrase(budget);
   const head = wording === "join" ? `Gifts here cost ${phrase}` : `Everyone spends ${phrase}`;
   return `${LIST_COPY.pickIntro} ${head}, so ideas in that range help most.`;
 }
 
-// Helper under Price in the item sheet (S49 boards).
-export const priceHelper = (budget: BudgetPreset) => `Your budget here is ${budgetPhrase(budget)}.`;
+// Helper under Price in the item sheet (S49 boards). Null for no budget: the item sheet falls back
+// to its generic price helper, with no mention of budget.
+export const priceHelper = (budget: BudgetRange | null): string | undefined =>
+  budget === null ? undefined : `Your budget here is ${budgetPhrase(budget)}.`;
+
+// The over-budget error under Price (GC-021 owner decision 2026-12-14 option B; board
+// Org-List-itemoverbudget-d): "This is over the ₦10,000–20,000 budget for this exchange." Undefined
+// when there is no budget or it's open-ended: isOverBudgetCap can never fire, so this error can't show.
+export const priceOverBudget = (budget: BudgetRange | null): string | undefined =>
+  budget === null || budget.maxKobo === null
+    ? undefined
+    : `This is over the ${budgetCapRange({ minKobo: budget.minKobo, maxKobo: budget.maxKobo })} budget for this exchange.`;
 
 // The three sources of "Your list for this exchange", named in a subline (GC-010 Context D).
 export function sourceSubline(source: ListSource, name: string | null): string | null {

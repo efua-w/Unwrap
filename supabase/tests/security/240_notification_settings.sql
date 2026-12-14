@@ -70,10 +70,12 @@ do $fx$ begin
   from generate_series(1, 4) i;
 end $fx$;
 
+-- WHY two budget literals (owner decision 2026-12-14, reversing the fixed-presets decision): a free
+-- min/max range in kobo; '10k_20k' becomes the default ₦10,000-₦20,000 range (1000000, 2000000 kobo).
 do $fx$ begin
   perform pg_temp.try_as(pg_temp.u(1), format(
-    'select public.create_exchange(%L, null, %L, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
-    'T240 Open', '10k_20k', 'at_join_by', '18:00', 'Africa/Lagos'));
+    'select public.create_exchange(%L, null, %L, %L, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
+    'T240 Open', '1000000', '2000000', 'at_join_by', '18:00', 'Africa/Lagos'));
 end $fx$;
 do $fx$ begin
   perform set_config('request.jwt.claims', '', true);

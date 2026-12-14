@@ -17,7 +17,7 @@ import { DRAW_COPY } from "@/features/draw/copy";
 import { useDeviceHidden } from "@/features/draw/use-device-hidden";
 import { firstName } from "@/features/joining/copy";
 import { itemCountLabel, itemSub, WISHLIST_COPY } from "@/features/wishlists/copy";
-import { budgetFit, budgetRangePhrase, type BudgetPreset } from "@/lib/money/budget";
+import { budgetFit, budgetRangePhrase, type BudgetRange } from "@/lib/money/budget";
 import { openRecipientList, setGiftMark } from "../actions";
 import { GIFT_COPY } from "../copy";
 import { rowBadge, spendWords, type RowBadge } from "../format";
@@ -27,9 +27,9 @@ import { GiftItemSheet } from "./GiftItemSheet";
 type Props = {
   exchangeId: string;
   assignmentId: string;
-  budget: BudgetPreset;
-  /** "₦15,000 to ₦25,000", and "Sat 19 Dec": exchange facts, not the person. */
-  spend: string;
+  budget: BudgetRange | null;
+  /** "₦15,000 to ₦25,000", and "Sat 19 Dec": exchange facts, not the person. Null spend for no budget. */
+  spend: string | null;
   giftDay: string;
 };
 
@@ -267,7 +267,7 @@ export function RecipientFlow({ exchangeId, assignmentId, budget, spend, giftDay
       ) : null}
 
       {loaded.listState === "none" ? (
-        <EmptyState title={copy.noListTitle(name)} body={copy.noListBody} />
+        <EmptyState title={copy.noListTitle(name)} body={copy.noListBody(spend, giftDay)} />
       ) : loaded.items.length === 0 ? (
         <EmptyState title={copy.emptyTitle} body={copy.emptyBody(giftDay, name)} />
       ) : (

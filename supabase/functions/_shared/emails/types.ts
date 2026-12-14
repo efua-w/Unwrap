@@ -39,8 +39,14 @@ export type RenderInput = {
   inviteToken: string | null;
   /** The recipient's zone (the organiser's, for an invitee with no account). Dates are shown in it. */
   toTimezone: string;
-  /** E06, E19, E21 and E24: what the invite page already shows (budget, gift day). E06 adds join-by and the organiser's note. */
-  budgetPreset: string | null;
+  /**
+   * E06, E19, E21, E22 and E24: what the invite page already shows (budget, gift day). E06 adds join-by and the
+   * organiser's note. Both null means no budget at all (owner decision 2026-12-14): the template must drop the
+   * budget clause entirely, never print a placeholder. `budgetMaxKobo` set with `budgetMinKobo` null never happens
+   * (a max can't exist without a min).
+   */
+  budgetMinKobo: number | null;
+  budgetMaxKobo: number | null;
   /** E06 and E23: when joining closes. E15: when the scheduled draw was due (the same moment). */
   joinByAt: string | null;
   giftDay: string | null;
@@ -59,11 +65,16 @@ export type RenderInput = {
    */
   revealed: boolean | null;
   /**
-   * E11 only: what changed when the organiser edited the exchange. Each entry has field ("budget" | "gift_day"),
-   * and was/now as raw stored values (preset code or YYYY-MM-DD date). Formatted at render time.
+   * E11 only: what changed when the organiser edited the exchange. A "budget" entry carries was/now as
+   * `{ min, max }` kobo (either can be null, same shape as budgetMinKobo/budgetMaxKobo above); every other
+   * field carries was/now as a raw stored value (e.g. a YYYY-MM-DD date). Formatted at render time.
    * WHY no giver/receiver: an edit never touches assignments (GCO-010, pair secrecy).
    */
-  changes: Array<{ field: string; was: string; now: string }> | null;
+  changes: Array<{
+    field: string;
+    was: string | { min: number | null; max: number | null };
+    now: string | { min: number | null; max: number | null };
+  }> | null;
   /**
    * E19 only (slice 14, GCO-012): true when the READER's person changed in this re-draw, which adds "Your person has changed."
    * WHY a flag and not a name: it is the reader's own fact; the template has no field for who they had or have now.

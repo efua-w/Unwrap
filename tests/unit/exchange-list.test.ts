@@ -8,6 +8,7 @@ import {
   ideasHeading,
   listGone,
   priceHelper,
+  priceOverBudget,
   removedToast,
   sourceSubline,
 } from "../../features/exchange-list/copy.ts";
@@ -61,18 +62,34 @@ describe("source sublines (GC-010 Context D)", () => {
 
 describe("list copy", () => {
   it("writes the budget guide for each audience", () => {
-    expect(budgetGuide("join", "5k_10k")).toBe(
+    expect(budgetGuide("join", { minKobo: 500_000, maxKobo: 1_000_000 })).toBe(
       "Pick one of your wishlists, or add a few ideas just for this exchange. Gifts here cost ₦5,000 to ₦10,000, so ideas in that range help most.",
     );
-    expect(budgetGuide("app", "10k_20k")).toBe(
+    expect(budgetGuide("app", { minKobo: 1_000_000, maxKobo: 2_000_000 })).toBe(
       "Pick one of your wishlists, or add a few ideas just for this exchange. Everyone spends ₦10,000 to ₦20,000, so ideas in that range help most.",
     );
   });
 
+  it("drops the clause entirely for a no-budget exchange", () => {
+    expect(budgetGuide("join", null)).toBe("Pick one of your wishlists, or add a few ideas just for this exchange.");
+    expect(priceHelper(null)).toBeUndefined();
+  });
+
   it("reads the top budget as more than, not Above", () => {
-    expect(budgetGuide("join", "50k_plus")).toContain("Gifts here cost more than ₦50,000,");
-    expect(priceHelper("50k_plus")).toBe("Your budget here is more than ₦50,000.");
-    expect(priceHelper("10k_20k")).toBe("Your budget here is ₦10,000 to ₦20,000.");
+    expect(budgetGuide("join", { minKobo: 5_000_000, maxKobo: null })).toContain("Gifts here cost more than ₦50,000,");
+    expect(priceHelper({ minKobo: 5_000_000, maxKobo: null })).toBe("Your budget here is more than ₦50,000.");
+    expect(priceHelper({ minKobo: 1_000_000, maxKobo: 2_000_000 })).toBe("Your budget here is ₦10,000 to ₦20,000.");
+  });
+
+  it("writes the over-budget error in the board's compact dash format", () => {
+    expect(priceOverBudget({ minKobo: 1_000_000, maxKobo: 2_000_000 })).toBe(
+      "This is over the ₦10,000–20,000 budget for this exchange.",
+    );
+  });
+
+  it("has no over-budget error when there is nothing to cap against", () => {
+    expect(priceOverBudget(null)).toBeUndefined();
+    expect(priceOverBudget({ minKobo: 5_000_000, maxKobo: null })).toBeUndefined();
   });
 
   it("puts names in single quotes", () => {
@@ -109,7 +126,7 @@ const exchange: ExchangeListContext = {
   id: ID,
   name: "Church choir Kris Kringle",
   tint: "mint",
-  budget: "5k_10k",
+  budget: { minKobo: 500_000, maxKobo: 1_000_000 },
   joinByAt: "2026-11-27T17:00:00+00:00",
   drawMode: "at_join_by",
   drawAt: "2026-11-27T17:00:00+00:00",

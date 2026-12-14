@@ -14,7 +14,7 @@ import {
   wallClockIn,
   zoneShortName,
 } from "../../lib/dates/format.ts";
-import { BUDGET_PRESETS, budgetLabel, isBudgetPreset } from "../../lib/money/budget.ts";
+import { budgetCapRange, budgetLabel, isOverBudgetCap, isValidBudgetRange } from "../../lib/money/budget.ts";
 import {
   fieldFromHint,
   joinByWall,
@@ -74,19 +74,31 @@ describe("day and time labels (GCO-002, GC-013)", () => {
   });
 });
 
-describe("budget presets (GCO-002, decided 2026-11-03)", () => {
-  it("labels the four presets with 'to' and 'Above'", () => {
-    expect(BUDGET_PRESETS.map(budgetLabel)).toEqual([
-      "₦5,000 to ₦10,000",
-      "₦10,000 to ₦20,000",
-      "₦20,000 to ₦50,000",
-      "Above ₦50,000",
-    ]);
+describe("budget range (GCO-002, decided 2026-12-14: a free-dragging range, not fixed presets)", () => {
+  it("labels a bounded range with 'to', and an open-ended one with 'Above'", () => {
+    expect(budgetLabel({ minKobo: 500_000, maxKobo: 1_000_000 })).toBe("₦5,000 to ₦10,000");
+    expect(budgetLabel({ minKobo: 1_000_000, maxKobo: 2_000_000 })).toBe("₦10,000 to ₦20,000");
+    expect(budgetLabel({ minKobo: 5_000_000, maxKobo: null })).toBe("Above ₦50,000");
+    expect(budgetLabel(null)).toBeNull();
   });
-  it("accepts only the preset keys", () => {
-    expect(isBudgetPreset("10k_20k")).toBe(true);
-    expect(isBudgetPreset("15k_25k")).toBe(false);
-    expect(isBudgetPreset(undefined)).toBe(false);
+  it("accepts only a valid shape: max never below min, never without a min, min never negative", () => {
+    expect(isValidBudgetRange(null)).toBe(true);
+    expect(isValidBudgetRange({ minKobo: 1_000_000, maxKobo: 2_000_000 })).toBe(true);
+    expect(isValidBudgetRange({ minKobo: 1_000_000, maxKobo: null })).toBe(true);
+    expect(isValidBudgetRange({ minKobo: 2_000_000, maxKobo: 1_000_000 })).toBe(false);
+    expect(isValidBudgetRange({ minKobo: -1, maxKobo: 1_000_000 })).toBe(false);
+  });
+});
+
+describe("exchange_ideas hard budget cap (GC-021, owner decision 2026-12-14 option B)", () => {
+  it("is over only when the price exceeds a bounded maximum", () => {
+    expect(isOverBudgetCap({ minKobo: 1_000_000, maxKobo: 2_000_000 }, 2_550_000)).toBe(true);
+    expect(isOverBudgetCap({ minKobo: 1_000_000, maxKobo: 2_000_000 }, 2_000_000)).toBe(false);
+    expect(isOverBudgetCap({ minKobo: 1_000_000, maxKobo: null }, 100_000_000)).toBe(false);
+    expect(isOverBudgetCap(null, 100_000_000)).toBe(false);
+  });
+  it("formats the compact dash range for the over-budget error", () => {
+    expect(budgetCapRange({ minKobo: 1_000_000, maxKobo: 2_000_000 })).toBe("₦10,000–20,000");
   });
 });
 
@@ -206,7 +218,7 @@ describe("the 'how it runs' summary (GCO-002)", () => {
 describe("step validation (GCO-001, GCO-002)", () => {
   const now = { ymd: "2026-11-09", hm: "12:00" };
   const good = {
-    budget: "5k_10k",
+    budget: { minKobo: 500_000, maxKobo: 1_000_000 },
     joinByDate: "2026-12-04",
     drawMode: "at_join_by",
     drawTime: "18:00",
@@ -225,12 +237,17 @@ describe("step validation (GCO-001, GCO-002)", () => {
     expect(validateBudgetAndDates(good, now)).toEqual({});
   });
 
-  it("flags missing budget, dates and times on their fields", () => {
+  it("flags missing dates and times on their fields, but accepts a null budget (no budget is valid)", () => {
     expect(validateBudgetAndDates({ ...good, budget: null, joinByDate: "", giftDay: "", drawTime: "" }, now)).toEqual({
-      budget: "missing",
       joinBy: "missing",
       giftDay: "missing",
       drawTime: "missing",
+    });
+  });
+
+  it("flags a budget shape the slider itself cannot produce (a max set with no minimum)", () => {
+    expect(validateBudgetAndDates({ ...good, budget: { minKobo: -1, maxKobo: null } }, now)).toEqual({
+      budget: "missing",
     });
   });
 
@@ -270,7 +287,8 @@ describe("the Server Action's input check and the refusal hints (GCO-001..003)",
   const raw = {
     name: "  Book   club ",
     note: "  ",
-    budget: "10k_20k",
+    budgetMinKobo: 1_000_000,
+    budgetMaxKobo: 2_000_000,
     joinByDate: "2026-12-04",
     drawMode: "organiser_chooses",
     drawTime: "",
@@ -287,7 +305,7 @@ describe("the Server Action's input check and the refusal hints (GCO-001..003)",
       value: {
         name: "Book club",
         note: null,
-        budget: "10k_20k",
+        budget: { minKobo: 1_000_000, maxKobo: 2_000_000 },
         joinByDate: "2026-12-04",
         drawMode: "organiser_chooses",
         drawTime: "18:00",
@@ -302,7 +320,7 @@ describe("the Server Action's input check and the refusal hints (GCO-001..003)",
 
   it("refuses junk with field codes, and a bad zone without one", () => {
     expect(parseExchangeInput(null)).toMatchObject({ ok: false });
-    const bad = parseExchangeInput({ ...raw, name: "", budget: "free", joinByDate: "x", giftDay: "2026-02-30" });
+    const bad = parseExchangeInput({ ...raw, name: "", budgetMinKobo: undefined, budgetMaxKobo: 1_000_000, joinByDate: "x", giftDay: "2026-02-30" });
     expect(bad).toEqual({
       ok: false,
       errors: { name: "missing", budget: "missing", joinBy: "missing", giftDay: "missing" },

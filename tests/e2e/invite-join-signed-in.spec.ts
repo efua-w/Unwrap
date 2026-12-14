@@ -59,7 +59,10 @@ async function seedExchange(
       organiser_id: organiser.id,
       name,
       note,
-      budget_preset: "5k_10k",
+      // Matches the old "5k_10k" preset's label exactly ("₦5,000 to ₦10,000"), so page text assertions
+      // elsewhere in this file do not need to change (owner decision 2026-12-14 dropped the preset).
+      budget_min_kobo: 500_000,
+      budget_max_kobo: 1_000_000,
       join_by_at: JOIN_AT,
       draw_mode: manual ? "organiser_chooses" : "at_join_by",
       draw_at: manual ? null : JOIN_AT,

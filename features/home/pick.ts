@@ -85,7 +85,9 @@ export function orderBlocks(rows: readonly HomeRow[], now: Date): HomeBlock[] {
   );
   const requests: HomeBlock[] = mine.flatMap((row) => (row.waiting.length > 0 ? [{ kind: "requests" as const, row, names: row.waiting }] : []));
   const readiness: HomeBlock[] = mine.flatMap((row) => {
-    if (!isPreDraw(row) || !row.readiness) return [];
+    // WHY no budget (owner decision 2026-12-14): the Nudge action is removed for a no-budget exchange, and
+    // this block exists only to offer it, so no dedicated readiness/Nudge card shows at all.
+    if (!isPreDraw(row) || !row.readiness || row.item.budget === null) return [];
     const summary = summariseReadiness(row.readiness);
     // WHY at least one other person and one missing list: otherwise there is nobody to nudge.
     const others = row.readiness.filter((r) => !r.isMe).length;

@@ -68,8 +68,8 @@ language plpgsql as $$
 declare
   v uuid;
 begin
-  insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
-  values (p_org, p_name, '10k_20k', p_join_by, p_mode, case when p_mode = 'at_join_by' then p_join_by end, p_gift, p_tz, 'clay')
+  insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
+  values (p_org, p_name, 1000000, 2000000, p_join_by, p_mode, case when p_mode = 'at_join_by' then p_join_by end, p_gift, p_tz, 'clay')
   returning id into v;
   insert into public.exchange_members (exchange_id, user_id, taking_part, joined_at)
   values (v, p_org, false, now() - interval '300 days');

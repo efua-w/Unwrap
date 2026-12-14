@@ -52,7 +52,7 @@ select pg_temp.mk_user('b0000000-0000-4000-8000-000000001402', 'bola-140@example
 select pg_temp.mk_user('b0000000-0000-4000-8000-000000001403', 'cleo-140@example.test', '{"first_name":"Cleo"}');
 -- WHY `do ... perform`: a bare select would print "ok:1", which pg_prove reads as a TAP line.
 do $fx$ begin perform pg_temp.try_as('b0000000-0000-4000-8000-000000001401',
-  $$select public.create_exchange('T140', null, '10k_20k', current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', true, false)$$); end $fx$;
+  $$select public.create_exchange('T140', null, 1000000, 2000000, current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', true, false)$$); end $fx$;
 insert into public.exchange_members (exchange_id, user_id, taking_part)
 select id, 'b0000000-0000-4000-8000-000000001402', true from public.exchanges where name = 'T140';
 

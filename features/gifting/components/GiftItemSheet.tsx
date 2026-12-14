@@ -14,8 +14,8 @@ type Props = {
   /** The item the URL names, or null when none is open. */
   item: RecipientItem | null;
   fit: BudgetFit | null;
-  /** "₦15,000 to ₦25,000". */
-  range: string;
+  /** "₦15,000 to ₦25,000", or null for a no-budget exchange (fit is then always null too). */
+  range: string | null;
   first: string;
   online: boolean;
   /** A mark is being saved. */
@@ -90,7 +90,7 @@ export function GiftItemSheet({ item, fit, range, first, online, busy, onClose, 
         <>
           <p className="text-body-base-regular text-text-secondary">{meta}</p>
           {online ? (
-            fit ? (
+            fit && range ? (
               <p className="rounded-xl bg-surface-subtle px-16 py-12 text-body-sm-regular text-text-default">
                 {copy.budgetNote(fit, range)}
               </p>

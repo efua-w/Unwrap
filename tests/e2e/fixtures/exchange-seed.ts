@@ -33,12 +33,24 @@ export function people() {
   };
 }
 
+// The default budget this fixture seeds (owner decision 2026-12-14 replaced the "5k_10k" preset with a
+// free kobo range; this matches the old preset's label exactly, "₦5,000 to ₦10,000", so specs that read
+// that text off the page do not need to change). WHY exported: specs that want a different range (or
+// `null` for no budget) pass `options.budget` explicitly instead of hardcoding kobo values themselves.
+export const DEFAULT_SEED_BUDGET = { minKobo: 500_000, maxKobo: 1_000_000 };
+
 export async function seedExchange(
   organiser: Person,
   name: string,
-  options: { approval?: boolean; manual?: boolean; takingPart?: boolean } = {},
+  options: {
+    approval?: boolean;
+    manual?: boolean;
+    takingPart?: boolean;
+    /** `null` means no budget at all; omitted means DEFAULT_SEED_BUDGET. */
+    budget?: { minKobo: number; maxKobo: number | null } | null;
+  } = {},
 ): Promise<Seeded> {
-  const { approval = false, manual = true, takingPart = true } = options;
+  const { approval = false, manual = true, takingPart = true, budget = DEFAULT_SEED_BUDGET } = options;
   const db = adminClient();
   const { data, error } = await db
     .from("exchanges")
@@ -46,7 +58,8 @@ export async function seedExchange(
       organiser_id: organiser.id,
       name,
       note: "Gifts after the carol service.",
-      budget_preset: "5k_10k",
+      budget_min_kobo: budget === null ? null : budget.minKobo,
+      budget_max_kobo: budget === null ? null : budget.maxKobo,
       join_by_at: JOIN_AT,
       draw_mode: manual ? "organiser_chooses" : "at_join_by",
       draw_at: manual ? null : JOIN_AT,

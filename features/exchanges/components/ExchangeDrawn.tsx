@@ -17,7 +17,7 @@ import { RevealedCard } from "@/features/gifting/components/RevealedCard";
 import { firstName } from "@/features/joining/copy";
 import { formatDay, formatDayTime, formatYmdDay, zoneShortName } from "@/lib/dates/format";
 import { budgetLabel } from "@/lib/money/budget";
-import { EXCHANGE_COPY } from "../copy";
+import { EXCHANGE_COPY, withSpendsLine } from "../copy";
 import { peopleIn } from "../people";
 import { COMPLETE_COPY } from "../finish-copy";
 import type { HandOverCandidate, MemberExchange, OrganiserExchange, OrganiserRepairStatus, OwnListSummary } from "../types";
@@ -76,9 +76,11 @@ export function ExchangeDrawn(props: Props) {
   const passed = e.state === "event_passed";
   const closes = closesByItselfDay(e.giftDay);
 
-  const second = organiser
-    ? `${takingPart ? DRAW_COPY.organiserTakingPart : DRAW_COPY.justOrganisingLine} · ${copy.spends(budgetLabel(e.budget))}`
-    : `${copy.organisedBy(props.exchange.organiserName)} · ${copy.spends(budgetLabel(e.budget))}`;
+  const budget = budgetLabel(e.budget);
+  const second = withSpendsLine(
+    organiser ? (takingPart ? DRAW_COPY.organiserTakingPart : DRAW_COPY.justOrganisingLine) : copy.organisedBy(props.exchange.organiserName),
+    budget === null ? null : copy.spends(budget),
+  );
   const people = organiser ? (takingPart ? props.exchange.people : props.exchange.people.filter((p) => !p.isMe)) : props.exchange.people;
   const count = organiser ? peopleIn(takingPart, props.exchange.peopleCount) : props.exchange.people.length;
 
@@ -96,7 +98,7 @@ export function ExchangeDrawn(props: Props) {
   const key = assignment ? cardKey("reveal", assignment.assignmentId) : null;
   const card = (placement: ActionCardPlacement) =>
     assignment && assignment.revealed ? (
-      <RevealedCard exchangeId={e.id} assignmentId={assignment.assignmentId} placement={placement} spend={budgetLabel(e.budget)} giftDay={gift} />
+      <RevealedCard exchangeId={e.id} assignmentId={assignment.assignmentId} placement={placement} spend={budget} giftDay={gift} />
     ) : assignment && key ? (
       <DismissibleActionCard
         cardKey={key}

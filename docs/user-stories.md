@@ -12,7 +12,7 @@ Each decision below is rewritten into the stories it affects, which carry an **U
 | --- | --- | --- |
 | Phone sign-in | No phone number and no SMS login in v1. Sign-in is by email code only. No Twilio. | GC-003, GC-004, GC-024, GC-025 |
 | Invite QR code | Dropped from v1. | GCO-005 |
-| Budget ranges | The presets are: ₦5,000 to ₦10,000; ₦10,000 to ₦20,000; ₦20,000 to ₦50,000; Above ₦50,000. These override any ranges shown in the designs. | GCO-002, GCO-010 |
+| Budget ranges (reversed 2026-12-14, see below) | ~~The presets are: ₦5,000 to ₦10,000; ₦10,000 to ₦20,000; ₦20,000 to ₦50,000; Above ₦50,000. These override any ranges shown in the designs.~~ Replaced 2026-12-14 (Tobechukwu Olih): the four fixed presets are gone. The organiser drags a free, two-handle slider in ₦1,000 steps (the owner's later same-day correction: ~~not stepped~~, "like an e-commerce platform" meant free dragging within steps, not fractions of a kobo), floor ₦1,000. The max handle can be dragged to the top of the track for an open-ended "₦X and above" range (no fixed ceiling), or the organiser can turn budget off entirely with a "Set a budget" / "No budget" toggle. With no budget, nothing about budget is shown anywhere in the exchange for participants, not even the words "no budget" — the clause is dropped, never replaced with placeholder text. An `exchange_ideas` wishlist item's price (never a personal wishlist item's) may not exceed a bounded range's max; the check is server-side, keyed to the item's own exchange, never a client-supplied value. | GCO-002, GCO-010, GC-021 |
 | Telling exchanges apart | Exchanges are told apart by their colour tint, even when two share an initial. | GC-008, GC-006 |
 | Exchange size | At most 100 people in an exchange. This is the invite limit and what "full" means. | GC-009, GCO-005 |
 | Rejoining | Someone who left an exchange can rejoin through the invite link, under the normal join rules. Someone the organiser removed can also rejoin, but always as a join request the organiser must approve, even when approval is off. | GC-017, GC-009, GCO-007 |
@@ -706,7 +706,7 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 ### GC-015 · Draw & gifting: Recipient's wishlist
 
-**Updated 2026-11-23 (decided by Tobechukwu Olih, slice 11 owner decisions Q1 to Q9 and B1 to B4, docs/tasks/slice-11.md):** built as `/exchanges/[id]/recipient` (boards S16 and S17). It opens only for a giver whose current assignment is revealed, while names are drawn or after the gift day; everyone else gets Not available, and a complete or cancelled exchange reads nothing. The person's name, photo and items are loaded by the app after the page opens, never in the page the server sends, and the loading state has a neutral heading with no name. A device that has hidden the person shows "Hidden on this device" with Show and loads nothing. "Over budget" is a trailing badge on the row, not under the price; a row shows one badge, in the order "You got this", "Over budget", "Updated". The budget note uses the range, for example "Within the ₦15,000 to ₦25,000 budget." "Updated" means changed since the last time you opened the list (a first open shows none). The hint on the list and the item sheet reads "Only you can see what you mark. {first} never will." With no list the body reads "The budget is your best guide for now." The taken-off note has an Unmark control and also covers marked items on a list the person removed. Offline, marking is off and the shop link and Copy link still work. Home's "Gift bought" waits for the Home slice.
+**Updated 2026-11-23 (decided by Tobechukwu Olih, slice 11 owner decisions Q1 to Q9 and B1 to B4, docs/tasks/slice-11.md):** built as `/exchanges/[id]/recipient` (boards S16 and S17). It opens only for a giver whose current assignment is revealed, while names are drawn or after the gift day; everyone else gets Not available, and a complete or cancelled exchange reads nothing. The person's name, photo and items are loaded by the app after the page opens, never in the page the server sends, and the loading state has a neutral heading with no name. A device that has hidden the person shows "Hidden on this device" with Show and loads nothing. "Over budget" is a trailing badge on the row, not under the price; a row shows one badge, in the order "You got this", "Over budget", "Updated". The budget note uses the range, for example "Within the ₦15,000 to ₦25,000 budget." "Updated" means changed since the last time you opened the list (a first open shows none). The hint on the list and the item sheet reads "Only you can see what you mark. {first} never will." With no list the body reads "The budget is your best guide for now.", or, on a no-budget exchange, "Check back closer to {gift}." (updated 2026-12-14, Tobechukwu Olih: no mention of budget on a no-budget exchange, pending copy approval). The taken-off note has an Unmark control and also covers marked items on a list the person removed. Offline, marking is off and the shop link and Copy link still work. Home's "Gift bought" waits for the Home slice.
 
 **Updated in v1.1:** the giver sees one list whatever its source; ideas no longer get a separate heading.
 
@@ -728,7 +728,7 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 #### Edge cases — Non-standard scenarios
 
-- Empty list → "They haven't added anything yet". No list → "{first name} hasn't added a wishlist yet." with the body "The budget is your best guide for now." Ask for a hint (GC-016): not in v1.
+- Empty list → "They haven't added anything yet". No list → "{first name} hasn't added a wishlist yet." with the body "The budget is your best guide for now.", or "Check back closer to {gift}." on a no-budget exchange (updated 2026-12-14). Ask for a hint (GC-016): not in v1.
 - Item taken off the list after it was marked got it → note on the recipient's wishlist naming it, with an Unmark control; the giver can still unmark it.
 - No link → name + note only ("No shop link. The name and note are all there is."); no price → no budget flag.
 - Recipient has two givers after a blind assignment (GC-017) → each giver sees the list and their own marks only; neither is told.
@@ -742,7 +742,7 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 - "They haven't added anything yet"
 - "Only you can see this. {name} never will." (Reveal)
 - "Only you can see what you mark. {first} never will." (the list and the item sheet)
-- "The budget is your best guide for now."
+- "The budget is your best guide for now.", or "Check back closer to {gift}." on a no-budget exchange (updated 2026-12-14; pending copy approval, docs/copy-pending.md).
 
 ### GC-016 · Draw & gifting: Ask for a hint
 
@@ -919,6 +919,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 ### GC-021 · Wishlists: Add / edit item
 
 **Updated 2026-11-05 (Tobechukwu Olih, slice 2):** slice 2 is manual entry only: the link is stored (with https:// added when missing) and never fetched, and the Link field has no helper text until link import (slice 17); Photo arrives in slice 17. Price is optional; when given it is whole naira from ₦1 to ₦1,000,000,000 (over the limit: "That's over ₦1,000,000,000. Enter a smaller amount."). Priority is required with "Nice to have" preselected (overrides the board). A bad link shows "Check the link. It should start with https://". Toasts use straight single quotes.
+
+**Updated 2026-12-14 (Tobechukwu Olih, reverses the fixed-presets decision above):** when an exchange has a budget range set (GCO-002), an `exchange_ideas` item's price (added from inside that exchange only, GC-010) may not exceed the range's max. The check is server-side, keyed to the item's own list's exchange, never a value the client supplies. Never enforced on a `personal` wishlist item — it isn't tied to any one exchange and may be attached to several with different budgets. An open-ended range ("₦X and above") or no budget at all has no max to exceed, so nothing is capped.
 
 **As Participant, I want to** add an item with a link, price and a note for my giver, **so that** my giver gets exactly the right thing.
 
@@ -1347,7 +1349,9 @@ Organiser is a participant with all participant abilities, unless they chose "No
 
 **Updated in v1.1:** adds an event time (replaced 2026-11-09: date only). Everyone sees dates and times in their own time zone.
 
-**Updated 2026-11-03 (Tobechukwu Olih):** the four budget presets are fixed (see In scope).
+**Updated 2026-11-03 (Tobechukwu Olih):** ~~the four budget presets are fixed (see In scope).~~
+
+**Updated 2026-12-14 (Tobechukwu Olih, reverses the decision above):** the four fixed presets are replaced by a free-dragging min/max slider, like an e-commerce price filter, in ₦1,000 steps (the owner's later same-day correction: ~~not stepped~~), floor ₦1,000. Dragging the max handle to the top of the track means open-ended ("₦X and above"), with no fixed ceiling. A "Set a budget" / "No budget" toggle lets the organiser run the exchange with no budget at all; when off, no mention of budget appears anywhere in the exchange for participants, not even the words "no budget" — the clause is dropped entirely. Applies to both Start exchange and Edit exchange (GCO-010), including the after-draw edit state, where budget stays editable. See In scope for the hard price cap on `exchange_ideas` items.
 
 **As Organiser, I want to** set the budget range and the timeline, **so that** everyone knows how much to spend and by when.
 
@@ -1358,7 +1362,8 @@ Organiser is a participant with all participant abilities, unless they chose "No
 
 #### In scope — Dev tasks
 
-- Budget per gift: one of four preset ranges — ₦5,000 to ₦10,000; ₦10,000 to ₦20,000; ₦20,000 to ₦50,000; Above ₦50,000 (decided 2026-11-03 by Tobechukwu Olih; overrides the ranges in the designs).
+- Budget per gift: a free-dragging min/max slider, ₦1,000 steps, floor ₦1,000, open-ended at the top of the track ("₦X and above"), or no budget at all via a toggle (decided 2026-12-14 by Tobechukwu Olih, reversing the 2026-11-03 fixed-presets decision).
+- When a bounded range is set, an `exchange_ideas` item's price (GC-021, never a `personal` wishlist item's) may not exceed the max — checked server-side against the item's own exchange, never a value the client supplies. An open-ended range or no budget has no max to enforce.
 - Join by; gift day (a date, required; no time).
 - When are names drawn: when joining closes (default, automatic) or when I choose.
 - Draw time (when names are drawn automatically): defaults to 6:00 pm in the organiser's time zone. Joining closes at that time on the join-by day; when the organiser chooses, joining closes at the end of the join-by day.
@@ -1503,6 +1508,8 @@ Organiser is a participant with all participant abilities, unless they chose "No
 
 **Updated in v1.1:** covers the organiser who isn't taking part; Hand over organising joins the tools; the event step shows its time.
 
+**Updated 2026-12-14 (Tobechukwu Olih, reverses the fixed-presets decision above):** readiness tracking is unchanged by the budget-range/no-budget decision (GCO-002, GC-021) — the "Still need a wishlist" / "Ready" split and each person's wishlist status read exactly as before, with or without a budget set. Only the Nudge action is affected (GCO-008): on a no-budget exchange there is no "Nudge {n} people…" card action here (see board `Org-People-nobudget-m`). Nothing else about readiness changes, since a wishlist has always been optional everywhere.
+
 **As Organiser, I want to** see who has joined and who still needs a wishlist, **so that** I don't have to chase people in the group chat.
 
 #### Context
@@ -1542,6 +1549,8 @@ Organiser is a participant with all participant abilities, unless they chose "No
 **Updated 2026-11-16 (decided by Tobechukwu Olih, owner decisions 2026-11-15 and 2026-11-16, Participants board Org-People-*):** the organiser sees email addresses on Participants. Rows read "{email} · Wishlist added" or "{email} · No wishlist yet" (status means only that a list is attached, never its items or reservations; this reverses Q13 for the status text). The organiser's own row shows the status alone. Long addresses wrap. People are split into "Still need a wishlist ({n})" and "Ready ({n})" (this reverses Q13 for the single list; no Nudge yet, it comes with GCO-008). "Wants to join ({n})" rows read "{email} · Today at {time}" (or "{day}, {time}"), with Approve and Decline (a text button) under the row. With fewer than 3 people a card says "1 more person needed" (with Invite people), or, when approving the one waiting person would make 3, "Approve {first} and you'll have the 3 people needed to draw. People can join until {day}." The toast stays "{first} is in." A person approved in this visit reads "{email} · Joined just now · {status}" until the page is reloaded. "Remove…" is a 14px link. The privacy line has no background. "Invite more people" is a secondary button with a plus icon, hidden when the card shows or when nobody has joined. The back link reads "Go back". Addresses are read by the organiser through a database function that returns none to anyone else; no activity event, email or other screen carries them. The Hand-over and Exclusions pickers, the Nudge sheet and the Remove sheet's email line follow in their own slices.
 
 **Updated in v1.1:** removed people are emailed; removal after the draw uses the blind repairs; adds reopening joining when only 2 are left.
+
+**Updated 2026-12-14 (Tobechukwu Olih, reverses the fixed-presets decision above):** on a no-budget exchange, "Still need a wishlist ({n})" has no "Nudge all {n}…" header link and each row there has no "Nudge" link (Remove… stays). Everything else on this page (addresses, the readiness split, Wants to join, Remove) is unchanged, with or without a budget set.
 
 **Updated 2026-12-01 (slice 14, decided by Tobechukwu Olih, owner answers Q1–Q15):** reopening joining is manual for "When I choose" exchanges — the organiser starts it, it doesn't trigger itself (Q8). The organiser can edit the join-by date while joining is reopened (Q9). A reopen writes an Activity event only; nobody is emailed for it (Q6). Removing someone after the draw runs an inline re-match only through this screen; the full re-draw and after-the-event assignment are reached from the exchange page's repair block, not from here (Q15). Cancel exchange is not built this slice (GCO-013, slice 15), so there is no Cancel option anywhere on this screen, including in the only-2-left card.
 
@@ -1589,6 +1598,8 @@ Organiser is a participant with all participant abilities, unless they chose "No
 - The nudge email (E10) is always sent and can't be turned off. It names the organiser, links to the exchange, and is cancelled if the person left or added a list before it goes. No activity event is written for a nudge.
 - Failure: "We couldn't send the nudge. Nothing was sent, so you can try again."
 - Nudge and "Remove…" sit side by side on Participants rows (GCO-007).
+
+**Updated 2026-12-14 (Tobechukwu Olih, reverses the fixed-presets decision above):** the Nudge action itself (the button, the "Nudge {n} people…"/"Nudge all {n}…" links, the readiness Action Card on the exchange page) is removed entirely for a no-budget exchange — not hidden behind a disabled state, not present at all. This is the only part of readiness/nudging the budget decision touches; the tracking in GCO-006 and GCO-007 is unaffected.
 
 **As Organiser, I want to** remind people who haven't added a wishlist, **so that** everyone is ready before the draw.
 
@@ -1653,6 +1664,8 @@ Organiser is a participant with all participant abilities, unless they chose "No
 **Updated in v1.1:** the event time is editable, including after the draw; join-by is editable again while joining is reopened.
 
 **Updated 2026-11-09 (Tobechukwu Olih):** the gift day is a date only. There's no gift time to edit (boards Org-Edit-default / -afterdraw). After the draw, the budget and the gift day can change.
+
+**Updated 2026-12-14 (Tobechukwu Olih, reverses the fixed-presets decision above):** the budget field is the same free-dragging slider and "Set a budget" / "No budget" toggle as Start exchange (GCO-002), before and after the draw. "Tell everyone what changed" (E11) drops the Budget row entirely, the same way every other no-budget screen drops the word "budget", whenever either side of a budget change is no-budget — and when a budget-only change like that is the only thing edited, no email is queued and no activity event is written at all, since there would be nothing in it to read.
 
 **As Organiser, I want to** change details or dates after creating, **so that** I can fix a date without confusing everyone.
 

@@ -9,11 +9,11 @@
 -- in the organiser's zone (exchanges.gift_day) and counts as passed at the END of that day in that zone;
 -- the join-by DAY is strictly before the gift day in both draw modes. Until that migration is applied the
 -- gift_day assertions fail (column / 10-argument function do not exist). That is the expected "red".
--- Pass: "ok 1".."ok 97", "1..97", no "not ok".
+-- Pass: "ok 1".."ok 101", "1..101", no "not ok".
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(97);
+select plan(101);
 
 -- Same helpers as 060/090 (inline so the file runs on its own); nothing is left in `public`
 -- (it would break the function allowlist test 030).
@@ -85,10 +85,13 @@ end $$;
 -- mk builds the create_exchange call. Defaults are a valid "At join-by time" exchange; dates are SQL
 -- expressions (text) so the test never goes stale. Lagos is UTC+1 all year, and every default date
 -- is days away, so the session's current_date cannot flip a result. ev is the gift DAY (a date, no time).
+-- WHY two budget params (owner decision 2026-12-14, reversing the fixed-presets decision): a free min/max
+-- range in kobo, both null together meaning "no budget". Defaults are a valid ₦10,000-₦20,000 range.
 create function pg_temp.mk(
   p_name text,
   p_note text default null,
-  p_budget text default '10k_20k',
+  p_budget_min text default '1000000',
+  p_budget_max text default '2000000',
   jb text default 'current_date + 10',
   mode text default 'at_join_by',
   dtime text default '18:00',
@@ -98,8 +101,8 @@ create function pg_temp.mk(
   approval text default 'false'
 ) returns text
 language sql as $$
-  select format('select public.create_exchange(%L, %L, %L, %s, %L, %L, %s, %L, %s, %s)',
-    p_name, p_note, p_budget, jb, mode, dtime, ev, tz, taking, approval)
+  select format('select public.create_exchange(%L, %L, %L, %L, %s, %L, %L, %s, %L, %s, %s)',
+    p_name, p_note, p_budget_min, p_budget_max, jb, mode, dtime, ev, tz, taking, approval)
 $$;
 
 -- No passwords, no real addresses: the .test TLD can never reach an inbox.
@@ -145,7 +148,7 @@ select ok(
   not has_function_privilege('anon', 'public.is_member(uuid)', 'execute')
   and not has_function_privilege('anon', 'public.is_organiser(uuid)', 'execute')
   and not has_function_privilege('anon',
-    'public.create_exchange(text,text,public.exchange_budget_preset,date,public.exchange_draw_mode,time without time zone,date,text,boolean,boolean)',
+    'public.create_exchange(text,text,integer,integer,date,public.exchange_draw_mode,time without time zone,date,text,boolean,boolean)',
     'execute')
   and not has_function_privilege('anon', 'public.exchange_state(uuid)', 'execute')
   and not has_function_privilege('anon', 'public.get_exchange_invite_token(uuid)', 'execute'),
@@ -154,7 +157,7 @@ select ok(
   has_function_privilege('authenticated', 'public.is_member(uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.is_organiser(uuid)', 'execute')
   and has_function_privilege('authenticated',
-    'public.create_exchange(text,text,public.exchange_budget_preset,date,public.exchange_draw_mode,time without time zone,date,text,boolean,boolean)',
+    'public.create_exchange(text,text,integer,integer,date,public.exchange_draw_mode,time without time zone,date,text,boolean,boolean)',
     'execute')
   and has_function_privilege('authenticated', 'public.exchange_state(uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.get_exchange_invite_token(uuid)', 'execute'),
@@ -172,9 +175,10 @@ select ok(
   and not has_table_privilege('authenticated', 'public.exchanges', 'select')
   and not has_column_privilege('authenticated', 'public.exchanges', 'invite_token', 'select'),
   'gift_day is readable by signed-in people by column grant only; no table-wide grant, invite_token still unreadable');
-select ok(
-  to_regprocedure('public.create_exchange(text,text,public.exchange_budget_preset,date,public.exchange_draw_mode,time without time zone,date,time without time zone,text,boolean,boolean)') is null,
-  'the old 11-argument create_exchange (with a gift time) no longer exists');
+-- WHY no assertion here for the historical gift-time overload (removed by budget_range_no_preset,
+-- 2026-12-14): it named public.exchange_budget_preset, which that same migration drops, so the
+-- to_regprocedure string would raise "type does not exist" instead of returning null. The type's own
+-- absence already proves no such overload can exist.
 select is(
   (select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and proname = 'create_exchange'),
   1, 'create_exchange has exactly one signature');
@@ -185,8 +189,8 @@ select is(pg_temp.try_as('b0000000-0000-4000-8000-000000001301', pg_temp.mk('Off
   'ok:1', 'a signed-in person can create an exchange');
 select set_config('test.ex_a', (select id::text from public.exchanges where name = 'Office Secret Santa'), true);
 select is(
-  (select format('%s/%s/%s/%s/%s/%s/%s/%s/%s/%s',
-     organiser_id, coalesce(note, 'null'), budget_preset, draw_mode, organiser_tz,
+  (select format('%s/%s/%s/%s/%s/%s/%s/%s/%s/%s/%s',
+     organiser_id, coalesce(note, 'null'), budget_min_kobo, budget_max_kobo, draw_mode, organiser_tz,
      approval_required::text, draw_round, (cancelled_at is null and completed_at is null
        and reopened_join_by_at is null and draw_blocked_reason is null)::text,
      (join_by_at = ((current_date + 10) + time '18:00') at time zone 'Africa/Lagos'
@@ -194,8 +198,8 @@ select is(
        and gift_day = current_date + 20)::text,
      (invite_token ~ '^[0-9a-f]{32}$')::text)
    from public.exchanges where id = current_setting('test.ex_a')::uuid),
-  'b0000000-0000-4000-8000-000000001301/null/10k_20k/at_join_by/Africa/Lagos/false/0/true/true/true',
-  'the exchange stores the caller as organiser, the zone, the computed join-by = draw = date + time in that zone, the gift day as a date, and a 32-hex token');
+  'b0000000-0000-4000-8000-000000001301/null/1000000/2000000/at_join_by/Africa/Lagos/false/0/true/true/true',
+  'the exchange stores the caller as organiser, the zone, the budget range, the computed join-by = draw = date + time in that zone, the gift day as a date, and a 32-hex token');
 
 -- 10. The organiser always gets a member row (taking part here).
 select is(
@@ -232,6 +236,28 @@ select ok((select note is null from public.exchanges where name = 'BlankNote'), 
 select is(pg_temp.try_as('b0000000-0000-4000-8000-000000001301', pg_temp.mk(repeat('a', 40))),
   'ok:1', 'a 40-character name is accepted');
 
+-- WHY both-null succeeds (owner decision 2026-12-14): "no budget" is both budget fields null together,
+-- not an error; the mention-nothing rule is enforced by the app, not the database. Tested here, before
+-- the Ada-count snapshot, since this call writes a row and the snapshot below proves every REFUSAL
+-- after it writes nothing.
+select is(pg_temp.try_as('b0000000-0000-4000-8000-000000001301',
+  pg_temp.mk('No budget', p_budget_min => null, p_budget_max => null)),
+  'ok:1', 'a missing budget (both fields null) creates a no-budget exchange');
+select ok(
+  (select budget_min_kobo is null and budget_max_kobo is null
+   from public.exchanges where name = 'No budget'),
+  'a no-budget exchange stores both budget fields as null');
+
+-- WHY min-set/max-null succeeds (owner decision 2026-12-14): dragging the slider's max handle to the
+-- top of its track is open-ended ("₦X and above"), the same as the old 50k_plus preset's shape.
+select is(pg_temp.try_as('b0000000-0000-4000-8000-000000001301',
+  pg_temp.mk('Open-ended budget', p_budget_min => '5000000', p_budget_max => null)),
+  'ok:1', 'a budget with only a minimum set (max null) creates an open-ended budget');
+select ok(
+  (select budget_min_kobo = 5000000 and budget_max_kobo is null
+   from public.exchanges where name = 'Open-ended budget'),
+  'an open-ended budget stores its minimum and a null maximum');
+
 -- Remember how many exchanges Ada has, to prove every refusal below writes nothing.
 select set_config('test.ada_count', (select count(*)::text from public.exchanges
   where organiser_id = 'b0000000-0000-4000-8000-000000001301'), true);
@@ -245,10 +271,15 @@ select is(pg_temp.hint_as('b0000000-0000-4000-8000-000000001301', pg_temp.mk(rep
   'err:22023/name', 'a 41-character name is refused (hint name)');
 select is(pg_temp.hint_as('b0000000-0000-4000-8000-000000001301', pg_temp.mk('Long note', p_note => repeat('n', 281))),
   'err:22023/note', 'a 281-character note is refused (hint note)');
-select is(pg_temp.hint_as('b0000000-0000-4000-8000-000000001301', pg_temp.mk('No budget', p_budget => null)),
-  'err:22023/budget', 'a missing budget is refused (hint budget)');
-select is(pg_temp.try_as('b0000000-0000-4000-8000-000000001301', pg_temp.mk('Odd budget', p_budget => 'free')),
-  'err:22P02', 'an unknown budget value is refused by the enum');
+select is(pg_temp.hint_as('b0000000-0000-4000-8000-000000001301',
+  pg_temp.mk('Max without min', p_budget_min => null, p_budget_max => '1000000')),
+  'err:22023/budget', 'a budget with a maximum but no minimum is refused (hint budget)');
+select is(pg_temp.hint_as('b0000000-0000-4000-8000-000000001301',
+  pg_temp.mk('Inverted budget', p_budget_min => '2000000', p_budget_max => '1000000')),
+  'err:22023/budget', 'a budget whose max is below its min is refused (hint budget)');
+select is(pg_temp.hint_as('b0000000-0000-4000-8000-000000001301',
+  pg_temp.mk('Negative budget', p_budget_min => '-1', p_budget_max => '1000000')),
+  'err:22023/budget', 'a negative budget minimum is refused (hint budget)');
 select is(pg_temp.hint_as('b0000000-0000-4000-8000-000000001301', pg_temp.mk('Past join', jb => 'current_date - 2')),
   'err:22023/join_by', 'a join-by time in the past is refused (hint join_by)');
 select is(pg_temp.hint_as('b0000000-0000-4000-8000-000000001301', pg_temp.mk('Past gift', jb => 'current_date - 4', ev => 'current_date - 2')),
@@ -313,8 +344,8 @@ select is(pg_temp.try_as(null, pg_temp.mk('Visitor')), 'err:42501', 'anon cannot
 -- 37-41. No client writes at all: every change goes through a function (no INSERT, UPDATE or
 -- DELETE grant on either table).
 select is(pg_temp.try_as('b0000000-0000-4000-8000-000000001301',
-  $$insert into public.exchanges (name, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
-    values ('Direct', '5k_10k', now() + interval '1 day', 'organiser_chooses', null, current_date + 3, 'Africa/Lagos', 'clay')$$),
+  $$insert into public.exchanges (name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
+    values ('Direct', 500000, 1000000, now() + interval '1 day', 'organiser_chooses', null, current_date + 3, 'Africa/Lagos', 'clay')$$),
   'err:42501', 'a user cannot insert an exchange directly');
 select is(pg_temp.try_as('b0000000-0000-4000-8000-000000001301',
   format('insert into public.exchange_members (exchange_id, user_id, taking_part) values (%L, %L, true)',
@@ -354,7 +385,7 @@ select is(pg_temp.try_as('b0000000-0000-4000-8000-000000001301', 'select left_at
 
 -- 45-50. Who can read an exchange: its active members (the organiser included), nobody else.
 select is(pg_temp.try_as('b0000000-0000-4000-8000-000000001301',
-  format('select id, name, budget_preset, gift_day, tint from public.exchanges where id = %L', current_setting('test.ex_a'))),
+  format('select id, name, budget_min_kobo, budget_max_kobo, gift_day, tint from public.exchanges where id = %L', current_setting('test.ex_a'))),
   'ok:1', 'the organiser can read their exchange');
 select is(pg_temp.try_as('b0000000-0000-4000-8000-000000001302',
   format('select id, name from public.exchanges where id = %L', current_setting('test.ex_a'))),
@@ -458,56 +489,56 @@ select is(pg_temp.val_as('b0000000-0000-4000-8000-000000001301', format('public.
 
 -- 67-73. Table checks, tried as the migration role (clients cannot write these tables at all).
 select throws_ok(
-  $$insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
-    values ('b0000000-0000-4000-8000-000000001301', 'X', '5k_10k', now() + interval '3 days', 'organiser_chooses', null, current_date + 1, 'Africa/Lagos', 'clay')$$,
+  $$insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
+    values ('b0000000-0000-4000-8000-000000001301', 'X', 500000, 1000000, now() + interval '3 days', 'organiser_chooses', null, current_date + 1, 'Africa/Lagos', 'clay')$$,
   '23514', null, 'an exchange cannot close joining after the start of the gift day');
 select throws_ok(
-  $$insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
-    values ('b0000000-0000-4000-8000-000000001301', 'X', '5k_10k', now() + interval '1 day', 'organiser_chooses', now() + interval '1 day', current_date + 3, 'Africa/Lagos', 'clay')$$,
+  $$insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
+    values ('b0000000-0000-4000-8000-000000001301', 'X', 500000, 1000000, now() + interval '1 day', 'organiser_chooses', now() + interval '1 day', current_date + 3, 'Africa/Lagos', 'clay')$$,
   '23514', null, 'a manual-draw exchange cannot have a draw time');
 select throws_ok(
-  $$insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
-    values ('b0000000-0000-4000-8000-000000001301', 'X', '5k_10k', now() + interval '1 day', 'at_join_by', null, current_date + 3, 'Africa/Lagos', 'clay')$$,
+  $$insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
+    values ('b0000000-0000-4000-8000-000000001301', 'X', 500000, 1000000, now() + interval '1 day', 'at_join_by', null, current_date + 3, 'Africa/Lagos', 'clay')$$,
   '23514', null, 'an automatic-draw exchange must have a draw time');
 select throws_ok(
-  $$insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
-    values ('b0000000-0000-4000-8000-000000001301', 'X', '5k_10k', now() + interval '1 day', 'at_join_by', now() + interval '1 day 1 hour', current_date + 3, 'Africa/Lagos', 'clay')$$,
+  $$insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
+    values ('b0000000-0000-4000-8000-000000001301', 'X', 500000, 1000000, now() + interval '1 day', 'at_join_by', now() + interval '1 day 1 hour', current_date + 3, 'Africa/Lagos', 'clay')$$,
   '23514', null, 'an automatic draw happens exactly at the join-by time');
 select throws_ok(
-  $$insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
-    values ('b0000000-0000-4000-8000-000000001301', ' X', '5k_10k', now() + interval '1 day', 'organiser_chooses', null, current_date + 3, 'Africa/Lagos', 'clay')$$,
+  $$insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
+    values ('b0000000-0000-4000-8000-000000001301', ' X', 500000, 1000000, now() + interval '1 day', 'organiser_chooses', null, current_date + 3, 'Africa/Lagos', 'clay')$$,
   '23514', null, 'a name with surrounding spaces is refused by the table');
 select throws_ok(
-  $$insert into public.exchanges (organiser_id, name, note, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
-    values ('b0000000-0000-4000-8000-000000001301', 'X', '   ', '5k_10k', now() + interval '1 day', 'organiser_chooses', null, current_date + 3, 'Africa/Lagos', 'clay')$$,
+  $$insert into public.exchanges (organiser_id, name, note, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
+    values ('b0000000-0000-4000-8000-000000001301', 'X', '   ', 500000, 1000000, now() + interval '1 day', 'organiser_chooses', null, current_date + 3, 'Africa/Lagos', 'clay')$$,
   '23514', null, 'a blank note is refused by the table (no note is null)');
 select throws_ok(
-  $$insert into public.exchanges (organiser_id, name, note, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
-    values ('b0000000-0000-4000-8000-000000001301', 'X', repeat('n', 281), '5k_10k', now() + interval '1 day', 'organiser_chooses', null, current_date + 3, 'Africa/Lagos', 'clay')$$,
+  $$insert into public.exchanges (organiser_id, name, note, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
+    values ('b0000000-0000-4000-8000-000000001301', 'X', repeat('n', 281), 500000, 1000000, now() + interval '1 day', 'organiser_chooses', null, current_date + 3, 'Africa/Lagos', 'clay')$$,
   '23514', null, 'a 281-character note is refused by the table');
 
 -- The join-by instant may be exactly the start of the gift day in the organiser's zone (a manual draw
 -- closes at the end of the day before), never later.
 select lives_ok(
-  $$insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
-    values ('b0000000-0000-4000-8000-000000001301', 'Boundary', '5k_10k', (current_date + 10)::timestamp at time zone 'Africa/Lagos',
+  $$insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
+    values ('b0000000-0000-4000-8000-000000001301', 'Boundary', 500000, 1000000, (current_date + 10)::timestamp at time zone 'Africa/Lagos',
             'organiser_chooses', null, current_date + 10, 'Africa/Lagos', 'clay')$$,
   'joining may close exactly at the start of the gift day');
 select throws_ok(
-  $$insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
-    values ('b0000000-0000-4000-8000-000000001301', 'Boundary+1s', '5k_10k', ((current_date + 10)::timestamp at time zone 'Africa/Lagos') + interval '1 second',
+  $$insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
+    values ('b0000000-0000-4000-8000-000000001301', 'Boundary+1s', 500000, 1000000, ((current_date + 10)::timestamp at time zone 'Africa/Lagos') + interval '1 second',
             'organiser_chooses', null, current_date + 10, 'Africa/Lagos', 'clay')$$,
   '23514', null, 'joining cannot close one second into the gift day');
 select throws_ok(
-  $$insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
-    values ('b0000000-0000-4000-8000-000000001301', 'Auto on gift day', '5k_10k', ((current_date + 10) + time '09:00') at time zone 'Africa/Lagos',
+  $$insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint)
+    values ('b0000000-0000-4000-8000-000000001301', 'Auto on gift day', 500000, 1000000, ((current_date + 10) + time '09:00') at time zone 'Africa/Lagos',
             'at_join_by', ((current_date + 10) + time '09:00') at time zone 'Africa/Lagos', current_date + 10, 'Africa/Lagos', 'clay')$$,
   '23514', null, 'an automatic draw cannot happen on the gift day');
 
 -- 74-75. The invite token is server-made even for a privileged insert; a person has at most one
 -- ACTIVE membership per exchange, but a person who left may join again.
-insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint, invite_token)
-values ('b0000000-0000-4000-8000-000000001301', 'Token check', '5k_10k', now() + interval '1 day', 'organiser_chooses', null,
+insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, draw_at, gift_day, organiser_tz, tint, invite_token)
+values ('b0000000-0000-4000-8000-000000001301', 'Token check', 500000, 1000000, now() + interval '1 day', 'organiser_chooses', null,
         current_date + 3, 'Africa/Lagos', 'clay', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
 select ok(
   (select invite_token <> 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' and invite_token ~ '^[0-9a-f]{32}$'
