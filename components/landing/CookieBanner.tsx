@@ -41,30 +41,44 @@ export function CookieBanner() {
   if (state === "hidden") return null;
 
   return (
+    // WHY fixed on mobile: the outer page column has flex-1 on <main>, pushing a static banner
+    // below the viewport fold. Fixed pins it to the viewport bottom regardless of scroll position.
+    // On md+ the banner is in normal flow at the bottom of the page column (not fixed).
     <div
       role="region"
       aria-label="Cookie preferences"
-      className="border-t border-border bg-surface-default px-20 pb-20 pt-16 md:flex md:flex-wrap md:items-start md:justify-between md:gap-24 md:px-40 md:py-24"
+      className="fixed bottom-0 left-0 right-0 flex flex-col gap-24 border-t border-border bg-surface-default px-20 pb-20 pt-16 md:flex-row md:items-center md:justify-between md:gap-24 md:px-40 md:py-24"
     >
-      {/* Text + privacy link */}
-      <div className="flex flex-col gap-4 md:max-w-dialog">
+      {/* Left column (desktop): text + privacy link. On mobile: text only — privacy link moves below buttons. */}
+      <div className="flex flex-col gap-4 md:flex-1">
         <p className="text-body-sm-regular text-text-secondary">
           We use cookies to keep you signed in and see how Unwrap is used. Optional ones help us
           improve the experience.
         </p>
-        <Button variant="link" href="/privacy">
-          Privacy policy
-        </Button>
+        {/* Desktop-only privacy link, left-aligned with text */}
+        <div className="max-md:hidden">
+          <Button variant="link" href="/privacy">
+            Privacy policy
+          </Button>
+        </div>
       </div>
 
-      {/* Buttons */}
-      <div className="mt-12 flex flex-col gap-8 md:mt-0 md:flex-none md:flex-row md:gap-12">
-        <Button variant="primary" fullWidth onClick={accept}>
+      {/* Buttons + mobile privacy link below them */}
+      {/* WHY no fullWidth on desktop: w-full inside flex-row stretches and wraps buttons.
+          On mobile flex-col makes full-width natural; on desktop md:w-auto cancels it. */}
+      <div className="flex flex-col gap-12 md:flex-none md:flex-row md:gap-12">
+        <Button variant="primary" fullWidth className="md:w-auto" onClick={accept}>
           Accept all
         </Button>
-        <Button variant="secondary" fullWidth onClick={reject}>
+        <Button variant="secondary" fullWidth className="md:w-auto" onClick={reject}>
           Reject optional cookies
         </Button>
+        {/* Mobile-only privacy link, centered below buttons */}
+        <div className="flex justify-center md:hidden">
+          <Button variant="link" href="/privacy">
+            Privacy policy
+          </Button>
+        </div>
       </div>
     </div>
   );
