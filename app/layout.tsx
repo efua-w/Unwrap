@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     siteName: "Unwrap",
     title: "Unwrap",
     description: "Secret Santa, without the spreadsheet. Start an exchange, share the link, draw names.",
-    images: [{ url: "/og-image.jpg", width: 1512, height: 756, alt: "Unwrap — Secret Santa, without the spreadsheet" }],
+    images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Unwrap — Secret Santa, without the spreadsheet" }],
   },
   twitter: {
     card: "summary_large_image",
