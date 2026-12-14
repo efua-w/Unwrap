@@ -6,19 +6,22 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { bonaNova, plusJakartaSans } from "./fonts";
 import "./globals.css";
 
-// WHY metadataBase: Next.js requires an absolute base to resolve /og-image.jpg to a full URL
-// for social crawlers. APP_ORIGIN is set in env; fall back to localhost for local dev.
-const appOrigin = process.env.APP_ORIGIN ?? "http://localhost:3000";
+// WHY metadataBase uses MAIN_ORIGIN: the canonical domain for the brand is unwrap.ink (the
+// landing page). Both domains serve /og-image.jpg via Next.js static files, so the absolute
+// URL resolves correctly wherever the page is opened. Falls back to APP_ORIGIN then localhost.
+const metadataOrigin = process.env.MAIN_ORIGIN ?? process.env.APP_ORIGIN ?? "http://localhost:3000";
+
+const OG_IMAGE = { url: "/og-image.jpg", width: 1200, height: 630, alt: "Unwrap — Secret Santa, without the spreadsheet" };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(appOrigin),
+  metadataBase: new URL(metadataOrigin),
   title: "Unwrap",
   description: "Secret Santa, without the spreadsheet. Start an exchange, share the link, draw names.",
   openGraph: {
     siteName: "Unwrap",
     title: "Unwrap",
     description: "Secret Santa, without the spreadsheet. Start an exchange, share the link, draw names.",
-    images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Unwrap — Secret Santa, without the spreadsheet" }],
+    images: [OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
