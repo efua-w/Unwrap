@@ -9,8 +9,9 @@ import { DEFAULT_NEXT_PATH } from "@/lib/auth/next-path";
 
 export type SiteOrigins = { readonly main: string; readonly app: string };
 
-// WHY a closed list: the main site is exactly these four pages; every other path belongs to the app.
-export const MAIN_PATHS: ReadonlySet<string> = new Set(["/", "/login", "/signup", "/verify"]);
+// WHY a closed list: the main site is exactly these pages; every other path belongs to the app.
+// WHY /terms and /privacy: legal pages are part of the main website (owner decision 2026-12-14).
+export const MAIN_PATHS: ReadonlySet<string> = new Set(["/", "/login", "/signup", "/verify", "/terms", "/privacy"]);
 
 export function parseOrigin(raw: string | undefined): string | null {
   if (!raw) return null;
