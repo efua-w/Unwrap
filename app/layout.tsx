@@ -6,20 +6,25 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { bonaNova, plusJakartaSans } from "./fonts";
 import "./globals.css";
 
-// WHY no explicit openGraph.images / twitter.images: Next.js reads app/opengraph-image.jpg
-// via the file convention and injects an absolute URL automatically. A relative path in
-// metadata.openGraph.images is silently ignored by social crawlers (WhatsApp, Twitter, Slack).
+// WHY metadataBase: Next.js requires an absolute base to resolve /og-image.jpg to a full URL
+// for social crawlers. APP_ORIGIN is set in env; fall back to localhost for local dev.
+const appOrigin = process.env.APP_ORIGIN ?? "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(appOrigin),
   title: "Unwrap",
   description: "Secret Santa, without the spreadsheet. Start an exchange, share the link, draw names.",
   openGraph: {
+    siteName: "Unwrap",
     title: "Unwrap",
     description: "Secret Santa, without the spreadsheet. Start an exchange, share the link, draw names.",
+    images: [{ url: "/og-image.jpg", width: 1512, height: 756, alt: "Unwrap — Secret Santa, without the spreadsheet" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Unwrap",
     description: "Secret Santa, without the spreadsheet. Start an exchange, share the link, draw names.",
+    images: ["/og-image.jpg"],
   },
 };
 
