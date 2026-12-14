@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { isUuid, validateItemInput, type ItemErrors } from "@/lib/validation/wishlist";
-import { getMyPersonalLists } from "./queries";
+import { budgetCapError, isUuid, validateItemInput, type ItemErrors } from "@/lib/validation/wishlist";
+import { getExchangeBudget, getIdeaItemExchangeId, getIdeasListExchangeId, getMyPersonalLists } from "./queries";
 import type { OwnerWishlistSummary } from "./types";
 
 // Server Actions for Attach list (GC-010, GCO-004 S49). Each validates its input, never takes a user
@@ -111,6 +111,11 @@ export async function addIdeaItem(exchangeId: unknown, listId: unknown, input: u
   if (!isUuid(exchangeId) || !isUuid(listId)) return { ok: false, reason: "not-found" };
   const parsed = validateItemInput(input);
   if (!parsed.ok) return { ok: false, reason: "invalid", errors: parsed.errors };
+  // WHY the list's OWN exchange id, not the caller-supplied one (R1-3): a wrong, no-budget, or made
+  // up exchangeId would otherwise skip the cap entirely.
+  const listExchangeId = await getIdeasListExchangeId(listId);
+  const overBudget = budgetCapError(listExchangeId ? await getExchangeBudget(listExchangeId) : null, parsed.value.priceKobo);
+  if (overBudget) return { ok: false, reason: "invalid", errors: { price: overBudget } };
   const supabase = await signedInClient();
   if (!supabase) return { ok: false, reason: "signed-out" };
 
@@ -131,6 +136,11 @@ export async function updateIdeaItem(exchangeId: unknown, itemId: unknown, input
   if (!isUuid(exchangeId) || !isUuid(itemId)) return { ok: false, reason: "not-found" };
   const parsed = validateItemInput(input);
   if (!parsed.ok) return { ok: false, reason: "invalid", errors: parsed.errors };
+  // WHY the item's OWN list's exchange id, not the caller-supplied one (R1-3): same reasoning as
+  // addIdeaItem above.
+  const itemExchangeId = await getIdeaItemExchangeId(itemId);
+  const overBudget = budgetCapError(itemExchangeId ? await getExchangeBudget(itemExchangeId) : null, parsed.value.priceKobo);
+  if (overBudget) return { ok: false, reason: "invalid", errors: { price: overBudget } };
   const supabase = await signedInClient();
   if (!supabase) return { ok: false, reason: "signed-out" };
 

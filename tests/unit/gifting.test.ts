@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { afterListIntro, LIST_COPY, removeTitle, wishlistRemovedToast } from "@/features/exchange-list/copy";
 import { GIFT_COPY } from "@/features/gifting/copy";
 import { parseRecipientList, rowBadge, spendWords } from "@/features/gifting/format";
-import { budgetFit, budgetRangePhrase, type BudgetPreset } from "@/lib/money/budget";
+import { budgetFit, budgetRangePhrase, type BudgetRange } from "@/lib/money/budget";
+
+const TEN_TO_TWENTY: BudgetRange = { minKobo: 1_000_000, maxKobo: 2_000_000 };
+const ABOVE_FIFTY: BudgetRange = { minKobo: 5_000_000, maxKobo: null };
+const FIVE_TO_TEN: BudgetRange = { minKobo: 500_000, maxKobo: 1_000_000 };
 
 const item = (over: Record<string, unknown> = {}) => ({
   ref: "0123456789abcdef0123456789abcdef",
@@ -92,25 +96,30 @@ describe("parseRecipientList (GC-015, AC-4)", () => {
 });
 
 describe("budgetFit (GC-015, integer kobo)", () => {
-  const cases: Array<[BudgetPreset, number | null, "within" | "over" | "under" | null]> = [
-    ["10k_20k", null, null],
-    ["10k_20k", 999_999, "under"],
-    ["10k_20k", 1_000_000, "within"],
-    ["10k_20k", 2_000_000, "within"],
-    ["10k_20k", 2_000_100, "over"],
-    ["50k_plus", 4_999_900, "under"],
-    ["50k_plus", 5_000_000, "within"],
-    ["50k_plus", 100_000_000_000, "within"],
-    ["5k_10k", 500_000, "within"],
-    ["5k_10k", 1_000_001, "over"],
+  const cases: Array<[BudgetRange, number | null, "within" | "over" | "under" | null]> = [
+    [TEN_TO_TWENTY, null, null],
+    [TEN_TO_TWENTY, 999_999, "under"],
+    [TEN_TO_TWENTY, 1_000_000, "within"],
+    [TEN_TO_TWENTY, 2_000_000, "within"],
+    [TEN_TO_TWENTY, 2_000_100, "over"],
+    [ABOVE_FIFTY, 4_999_900, "under"],
+    [ABOVE_FIFTY, 5_000_000, "within"],
+    [ABOVE_FIFTY, 100_000_000_000, "within"],
+    [FIVE_TO_TEN, 500_000, "within"],
+    [FIVE_TO_TEN, 1_000_001, "over"],
   ];
-  it.each(cases)("%s with %s kobo is %s", (preset, kobo, fit) => {
-    expect(budgetFit(preset, kobo)).toBe(fit);
+  it.each(cases)("%s with %s kobo is %s", (range, kobo, fit) => {
+    expect(budgetFit(range, kobo)).toBe(fit);
   });
 
-  it("writes the range after 'the', with the top preset as 'and above'", () => {
-    expect(budgetRangePhrase("10k_20k")).toBe("₦10,000 to ₦20,000");
-    expect(budgetRangePhrase("50k_plus")).toBe("₦50,000 and above");
+  it("is null for a no-budget exchange", () => {
+    expect(budgetFit(null, 1_000_000)).toBeNull();
+  });
+
+  it("writes the range after 'the', with an open-ended range as 'and above'", () => {
+    expect(budgetRangePhrase(TEN_TO_TWENTY)).toBe("₦10,000 to ₦20,000");
+    expect(budgetRangePhrase(ABOVE_FIFTY)).toBe("₦50,000 and above");
+    expect(budgetRangePhrase(null)).toBeNull();
   });
 });
 
@@ -142,7 +151,8 @@ describe("copy (AC-10)", () => {
     expect(GIFT_COPY.cardTitle("Kemi")).toBe("You're buying for Kemi.");
     expect(GIFT_COPY.cardSub("₦15,000 to ₦25,000", "Sat 19 Dec")).toBe("Spend ₦15,000 to ₦25,000. Gifts are exchanged on Sat 19 Dec.");
     expect(GIFT_COPY.loadError("Kemi")).toBe("We couldn't load Kemi's wishlist. Nothing you marked is lost.");
-    expect(GIFT_COPY.noListBody).toBe("The budget is your best guide for now.");
+    expect(GIFT_COPY.noListBody("₦15,000 to ₦25,000", "Sat 19 Dec")).toBe("The budget is your best guide for now.");
+    expect(GIFT_COPY.noListBody(null, "Sat 19 Dec")).toBe("Check back closer to Sat 19 Dec.");
   });
 
   it("never names the person in the neutral lines the server renders", () => {

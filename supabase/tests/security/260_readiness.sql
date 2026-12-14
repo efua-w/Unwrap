@@ -71,10 +71,12 @@ begin
   end;
 end $$;
 
+-- WHY two budget literals (owner decision 2026-12-14, reversing the fixed-presets decision): a free
+-- min/max range in kobo; '10k_20k' becomes the default ₦10,000-₦20,000 range (1000000, 2000000 kobo).
 create function pg_temp.mk(p_name text) returns text
 language sql as $$
-  select format('select public.create_exchange(%L, %L, %L, current_date + 10, %L, %L, current_date + 20, %L, true, true)',
-    p_name, null, '10k_20k', 'organiser_chooses', '18:00', 'Africa/Lagos')
+  select format('select public.create_exchange(%L, %L, %L, %L, current_date + 10, %L, %L, current_date + 20, %L, true, true)',
+    p_name, null, '1000000', '2000000', 'organiser_chooses', '18:00', 'Africa/Lagos')
 $$;
 
 -- No passwords, no real addresses: the .test TLD can never reach an inbox.

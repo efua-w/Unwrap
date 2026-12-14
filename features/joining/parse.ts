@@ -1,4 +1,4 @@
-import { isBudgetPreset } from "@/lib/money/budget";
+import { isValidBudgetRange, type BudgetRange } from "@/lib/money/budget";
 import type { InvitePreview, InviteStatus, JoinDetails, JoinPerson, JoinViewer } from "./types";
 
 // Strict parsers for the two jsonb payloads (GC-002, GC-009). WHY exact key sets, not "copy the known
@@ -40,12 +40,22 @@ function nonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+// null = no budget (owner decision 2026-12-14); undefined = a shape the database never sends.
+function parseBudgetRange(minRaw: unknown, maxRaw: unknown): BudgetRange | null | undefined {
+  if (minRaw === null) return maxRaw === null ? null : undefined;
+  if (typeof minRaw !== "number" || !Number.isInteger(minRaw)) return undefined;
+  if (maxRaw !== null && (typeof maxRaw !== "number" || !Number.isInteger(maxRaw))) return undefined;
+  const range = { minKobo: minRaw, maxKobo: maxRaw as number | null };
+  return isValidBudgetRange(range) ? range : undefined;
+}
+
 const PREVIEW_KEYS = [
   "status",
   "exchange_name",
   "tint",
   "inviter_name",
-  "budget_preset",
+  "budget_min_kobo",
+  "budget_max_kobo",
   "join_by_at",
   "gift_day",
   "joined_count",
@@ -58,13 +68,14 @@ const PREVIEW_KEYS = [
 
 export function parseInvitePreview(raw: unknown): InvitePreview | null {
   if (!isRecord(raw) || !hasExactKeys(raw, PREVIEW_KEYS)) return null;
-  const { status, exchange_name, tint, inviter_name, budget_preset, join_by_at, gift_day, joined_count } = raw;
+  const { status, exchange_name, tint, inviter_name, join_by_at, gift_day, joined_count } = raw;
   const closedAt = nullableInstant(raw.closed_at);
   const cancelledAt = nullableInstant(raw.cancelled_at);
   const drawAt = nullableInstant(raw.draw_at);
+  const budget = parseBudgetRange(raw.budget_min_kobo, raw.budget_max_kobo);
   if (!oneOf(DRAW_MODES, raw.draw_mode) || drawAt === undefined || typeof raw.can_ask !== "boolean") return null;
   if (!oneOf(STATUSES, status) || !nonEmptyString(exchange_name) || !oneOf(TINTS, tint)) return null;
-  if (!nonEmptyString(inviter_name) || !isBudgetPreset(budget_preset) || !isInstant(join_by_at)) return null;
+  if (!nonEmptyString(inviter_name) || budget === undefined || !isInstant(join_by_at)) return null;
   if (typeof gift_day !== "string" || !YMD.test(gift_day)) return null;
   if (typeof joined_count !== "number" || !Number.isSafeInteger(joined_count) || joined_count < 0) return null;
   if (closedAt === undefined || cancelledAt === undefined) return null;
@@ -73,7 +84,7 @@ export function parseInvitePreview(raw: unknown): InvitePreview | null {
     exchangeName: exchange_name,
     tint,
     inviterName: inviter_name,
-    budget: budget_preset,
+    budget,
     joinByAt: join_by_at,
     giftDay: gift_day,
     joinedCount: joined_count,
@@ -98,7 +109,8 @@ const JOIN_KEYS = [
   "exchange_name",
   "tint",
   "organiser_name",
-  "budget_preset",
+  "budget_min_kobo",
+  "budget_max_kobo",
   "join_by_at",
   "draw_mode",
   "draw_at",
@@ -110,10 +122,11 @@ const JOIN_KEYS = [
 
 export function parseJoinDetails(raw: unknown): JoinDetails | null {
   if (!isRecord(raw) || !hasExactKeys(raw, JOIN_KEYS)) return null;
-  const { status, viewer, exchange_id, exchange_name, tint, organiser_name, budget_preset, join_by_at, draw_mode, gift_day, note, people } = raw;
+  const { status, viewer, exchange_id, exchange_name, tint, organiser_name, join_by_at, draw_mode, gift_day, note, people } = raw;
   const drawAt = nullableInstant(raw.draw_at);
+  const budget = parseBudgetRange(raw.budget_min_kobo, raw.budget_max_kobo);
   if (!oneOf(STATUSES, status) || !oneOf(VIEWERS, viewer) || !nonEmptyString(exchange_name) || !oneOf(TINTS, tint)) return null;
-  if (!nonEmptyString(organiser_name) || !isBudgetPreset(budget_preset) || !isInstant(join_by_at)) return null;
+  if (!nonEmptyString(organiser_name) || budget === undefined || !isInstant(join_by_at)) return null;
   if (!oneOf(DRAW_MODES, draw_mode) || drawAt === undefined) return null;
   if (typeof gift_day !== "string" || !YMD.test(gift_day)) return null;
   if (note !== null && typeof note !== "string") return null;
@@ -135,7 +148,7 @@ export function parseJoinDetails(raw: unknown): JoinDetails | null {
     exchangeName: exchange_name,
     tint,
     organiserName: organiser_name,
-    budget: budget_preset,
+    budget,
     joinByAt: join_by_at,
     drawMode: draw_mode,
     drawAt,

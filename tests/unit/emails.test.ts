@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { budgetLabel, BUDGET_PRESETS } from "../../lib/money/budget.ts";
+import { budgetLabel, type BudgetRange } from "../../lib/money/budget.ts";
 import { formatDayTime, zoneShortName, formatDay } from "../../lib/dates/format.ts";
 import { budgetText, formatGiftDay, formatMoment } from "../../supabase/functions/_shared/emails/dates.ts";
 import { escapeHtml, firstName, oneLine } from "../../supabase/functions/_shared/emails/escape.ts";
@@ -28,7 +28,8 @@ function input(template: EmailTemplate, over: Partial<RenderInput> = {}): Render
     otherName: noOther(template) ? null : "Chidi Okeke",
     inviteToken: template === "E06" ? TOKEN : null,
     toTimezone: "Africa/Lagos",
-    budgetPreset: hasDetails(template) ? "10k_20k" : null,
+    budgetMinKobo: hasDetails(template) ? 1_000_000 : null,
+    budgetMaxKobo: hasDetails(template) ? 2_000_000 : null,
     joinByAt: template === "E06" || template === "E15" || template === "E23" ? JOIN_BY : null,
     giftDay: hasDetails(template) ? "2026-12-24" : null,
     note: template === "E06" ? "Let's keep it fun this year." : null,
@@ -105,8 +106,14 @@ describe("E06 details (round 3, owner 2026-11-17)", () => {
   });
 
   it("budget labels match the app's", () => {
-    for (const preset of BUDGET_PRESETS) expect(budgetText(preset)).toBe(budgetLabel(preset));
-    expect(budgetText("nope")).toBeNull();
+    const ranges: BudgetRange[] = [
+      { minKobo: 500_000, maxKobo: 1_000_000 },
+      { minKobo: 1_000_000, maxKobo: 2_000_000 },
+      { minKobo: 2_000_000, maxKobo: 5_000_000 },
+      { minKobo: 5_000_000, maxKobo: null },
+    ];
+    for (const range of ranges) expect(budgetText(range.minKobo, range.maxKobo)).toBe(budgetLabel(range));
+    expect(budgetText(null, null)).toBeNull();
   });
 
   it("shows budget, join-by, gift day and the organiser's note, in the board's order", () => {
@@ -117,7 +124,7 @@ describe("E06 details (round 3, owner 2026-11-17)", () => {
   });
 
   it("leaves out a row whose value is missing, and a blank note", () => {
-    const { html } = renderEmail(input("E06", { budgetPreset: null, joinByAt: "garbage", giftDay: null, note: "   " }), BASE);
+    const { html } = renderEmail(input("E06", { budgetMinKobo: null, budgetMaxKobo: null, joinByAt: "garbage", giftDay: null, note: "   " }), BASE);
     for (const label of ["Budget per gift", "Join by", "Gift day", "A note from"]) expect(html).not.toContain(label);
   });
 
@@ -129,12 +136,64 @@ describe("E06 details (round 3, owner 2026-11-17)", () => {
 
   it("only E06 carries the details, and nothing promises the draw or a reminder", () => {
     for (const template of ["E07", "E08", "E09", "E12"] as const) {
-      const { html } = renderEmail(input(template, { budgetPreset: "10k_20k", joinByAt: JOIN_BY, giftDay: "2026-12-24", note: "A note" }), BASE);
+      const { html } = renderEmail(input(template, { budgetMinKobo: 1_000_000, budgetMaxKobo: 2_000_000, joinByAt: JOIN_BY, giftDay: "2026-12-24", note: "A note" }), BASE);
       expect(html).not.toMatch(/Budget per gift|Join by|Gift day|A note from/);
     }
     for (const out of Object.values(renderEmail(input("E06"), BASE))) {
       expect(out).not.toMatch(/Names drawn|we draw names|remind|draw date|automatically/i);
     }
+  });
+});
+
+describe("E11 details-changed never renders an empty body (reviewer R1-2, 2026-12-14)", () => {
+  // WHY these two cases must drop the row entirely: budgetText(null, *) is null, so a budget turned
+  // on (no budget -> a range) or off (a range -> no budget) can never satisfy render.ts's own
+  // "label && wasText && nowText" rule. The actual non-send guarantee (no E11 queued, no
+  // details_changed event written) lives in update_exchange (DB), covered by
+  // supabase/tests/security/410_update_exchange.sql tests 18-21.
+  it("budget turned on (no budget -> a range) renders no Budget row", () => {
+    const { html, text } = renderEmail(
+      input("E11", { changes: [{ field: "budget", was: { min: null, max: null }, now: { min: 1_000_000, max: 2_000_000 } }] }),
+      BASE,
+    );
+    expect(html).not.toContain(">Budget<");
+    expect(html).not.toContain("Was");
+    expect(text).not.toMatch(/^Budget:/m);
+  });
+
+  it("budget turned off (a range -> no budget) renders no Budget row", () => {
+    const { html, text } = renderEmail(
+      input("E11", { changes: [{ field: "budget", was: { min: 1_000_000, max: 2_000_000 }, now: { min: null, max: null } }] }),
+      BASE,
+    );
+    expect(html).not.toContain(">Budget<");
+    expect(html).not.toContain("Was");
+    expect(text).not.toMatch(/^Budget:/m);
+  });
+
+  it("a real budget-range change (both sides set) still renders its Was/Now row", () => {
+    const { html, text } = renderEmail(
+      input("E11", { changes: [{ field: "budget", was: { min: 500_000, max: 1_000_000 }, now: { min: 1_000_000, max: 2_000_000 } }] }),
+      BASE,
+    );
+    expect(html).toContain(">Budget<");
+    expect(html).toContain("Was ₦5,000 to ₦10,000<br>Now ₦10,000 to ₦20,000");
+    expect(text).toContain("Budget: Was ₦5,000 to ₦10,000\nNow ₦10,000 to ₦20,000");
+  });
+
+  it("a gift-day change alongside a no-budget-involved budget change still has something to show", () => {
+    const { html } = renderEmail(
+      input("E11", {
+        changes: [
+          { field: "budget", was: { min: null, max: null }, now: { min: 1_000_000, max: 2_000_000 } },
+          { field: "gift_day", was: "2026-12-20", now: "2026-12-24" },
+        ],
+      }),
+      BASE,
+    );
+    expect(html).not.toContain(">Budget<");
+    expect(html).toContain(">Gift day<");
+    expect(html).toContain("Was Sun 20 Dec<br>Now Thu 24 Dec");
   });
 });
 
@@ -312,11 +371,12 @@ describe("E19 and E21 Names are drawn (GCO-012, boards Email-E19 and Email-E21)"
   it("the sender reads the people count from the claim", () => {
     const parsed = parseDueRow({
       id: "r1", template: "E21", to_email: "chidi@example.com", to_name: "Chidi Okeke", to_timezone: "Africa/Lagos",
-      exchange_id: EX, exchange_name: "Family Christmas 2026", attempts: 0, budget_preset: "10k_20k", gift_day: "2026-12-24",
+      exchange_id: EX, exchange_name: "Family Christmas 2026", attempts: 0, budget_min_kobo: 1_000_000, budget_max_kobo: 2_000_000, gift_day: "2026-12-24",
       people_count: 6,
     });
     expect(parsed.row?.peopleCount).toBe(6);
-    expect(parsed.row?.budgetPreset).toBe("10k_20k");
+    expect(parsed.row?.budgetMinKobo).toBe(1_000_000);
+    expect(parsed.row?.budgetMaxKobo).toBe(2_000_000);
   });
 });
 
@@ -429,8 +489,8 @@ describe("E15, E23 and E24 (slice 12; boards Email-E15, -E23, -E24)", () => {
       exchange_name: "Family Christmas 2026", attempts: 0,
     };
     for (const template of ["E15", "E23", "E24"]) expect(parseDueRow({ ...row, template }).code).toBe("");
-    expect(parseDueRow({ ...row, template: "E24", revealed: true, gift_day: "2026-12-24", budget_preset: "10k_20k" }).row).toMatchObject({
-      revealed: true, giftDay: "2026-12-24", budgetPreset: "10k_20k",
+    expect(parseDueRow({ ...row, template: "E24", revealed: true, gift_day: "2026-12-24", budget_min_kobo: 1_000_000, budget_max_kobo: 2_000_000 }).row).toMatchObject({
+      revealed: true, giftDay: "2026-12-24", budgetMinKobo: 1_000_000, budgetMaxKobo: 2_000_000,
     });
     expect(parseDueRow({ ...row, template: "E15", people_count: 2, join_by_at: JOIN_BY }).row).toMatchObject({ peopleCount: 2, joinByAt: JOIN_BY });
     expect(parseDueRow({ ...row, template: "E24", revealed: "yes" }).row?.revealed).toBeNull();
@@ -448,7 +508,7 @@ describe("E15, E23 and E24 (slice 12; boards Email-E15, -E23, -E24)", () => {
   it("a sender run sends each of them", async () => {
     const dbRow = (id: string, template: string) => ({
       id, template, to_email: "tolu@example.com", to_name: "Tolu Adeyemi", to_timezone: "Africa/Lagos", exchange_id: EX,
-      exchange_name: "Family Christmas 2026", attempts: 0, join_by_at: JOIN_BY, gift_day: "2026-12-24", budget_preset: "10k_20k",
+      exchange_name: "Family Christmas 2026", attempts: 0, join_by_at: JOIN_BY, gift_day: "2026-12-24", budget_min_kobo: 1_000_000, budget_max_kobo: 2_000_000,
       people_count: 2, revealed: false,
     });
     const marks: Array<[string, string | null]> = [];
@@ -587,10 +647,10 @@ describe("a sender run (AC-13)", () => {
   });
 
   it("parses the claim columns", () => {
-    expect(parseDueRow(dbRow("r1")).row).toMatchObject({ id: "r1", template: "E07", toName: "Tolu Adeyemi", otherName: "Chidi Okeke", toTimezone: "Africa/Lagos", budgetPreset: null });
+    expect(parseDueRow(dbRow("r1")).row).toMatchObject({ id: "r1", template: "E07", toName: "Tolu Adeyemi", otherName: "Chidi Okeke", toTimezone: "Africa/Lagos", budgetMinKobo: null, budgetMaxKobo: null });
     expect(
-      parseDueRow(dbRow("r2", { template: "E06", invite_token: TOKEN, budget_preset: "5k_10k", join_by_at: JOIN_BY, gift_day: "2026-12-24", note: "Hi" })).row,
-    ).toMatchObject({ budgetPreset: "5k_10k", joinByAt: JOIN_BY, giftDay: "2026-12-24", note: "Hi" });
+      parseDueRow(dbRow("r2", { template: "E06", invite_token: TOKEN, budget_min_kobo: 500_000, budget_max_kobo: 1_000_000, join_by_at: JOIN_BY, gift_day: "2026-12-24", note: "Hi" })).row,
+    ).toMatchObject({ budgetMinKobo: 500_000, budgetMaxKobo: 1_000_000, joinByAt: JOIN_BY, giftDay: "2026-12-24", note: "Hi" });
     expect(parseDueRow(null).row).toBeNull();
   });
 });

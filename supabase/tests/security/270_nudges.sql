@@ -149,10 +149,12 @@ begin
   perform set_config(slot, v::text, true);
 end $$;
 
+-- WHY two budget literals (owner decision 2026-12-14, reversing the fixed-presets decision): a free
+-- min/max range in kobo; '10k_20k' becomes the default ₦10,000-₦20,000 range (1000000, 2000000 kobo).
 create function pg_temp.mk(p_name text, mode text default 'organiser_chooses') returns text
 language sql as $$
-  select format('select public.create_exchange(%L, null, %L, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
-    p_name, '10k_20k', mode, '18:00', 'Africa/Lagos')
+  select format('select public.create_exchange(%L, null, %L, %L, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
+    p_name, '1000000', '2000000', mode, '18:00', 'Africa/Lagos')
 $$;
 
 -- No passwords, no real addresses: the .test TLD can never reach an inbox.
@@ -454,7 +456,7 @@ select is(
    -- WHY 'revealed' is allowed (slice 12, owner decision Q1 2026-11-24): the claim gains one column, E24 only, the reader's own
    -- reveal flag. Test 370 pins the exact column list.
    where k not in ('id', 'template', 'to_email', 'to_name', 'to_timezone', 'exchange_id', 'exchange_name', 'other_name',
-                   'invite_token', 'attempts', 'budget_preset', 'join_by_at', 'gift_day', 'note', 'draw_mode', 'draw_at', 'people_count', 'revealed')),
+                   'invite_token', 'attempts', 'budget_min_kobo', 'budget_max_kobo', 'join_by_at', 'gift_day', 'note', 'draw_mode', 'draw_at', 'people_count', 'revealed')),
   0, 'a claimed row has no other column: no pair, no list, no second address');
 select ok(
   (select bool_and((c ->> 'to_email') = (select u.email::text from auth.users u where u.id = o.recipient_user_id))

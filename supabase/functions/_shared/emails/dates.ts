@@ -52,16 +52,18 @@ export function formatGiftDay(ymd: string): string | null {
   return day(date, "UTC");
 }
 
-// Mirrors lib/money/budget.ts (BUDGET_PRESETS and budgetLabel); a unit test checks they agree.
-const BUDGET_LABELS: Record<string, string> = {
-  "5k_10k": "₦5,000 to ₦10,000",
-  "10k_20k": "₦10,000 to ₦20,000",
-  "20k_50k": "₦20,000 to ₦50,000",
-  "50k_plus": "Above ₦50,000",
-};
+// Mirrors lib/money/naira.ts's formatNaira: whole naira, comma-grouped, with a ₦ prefix. kobo is always
+// a multiple of 100, so the division never produces a fraction.
+function formatNaira(kobo: number): string {
+  const naira = (kobo - (kobo % 100)) / 100;
+  return `₦${String(naira).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+}
 
-export function budgetText(preset: string): string | null {
-  return BUDGET_LABELS[preset] ?? null;
+// Mirrors lib/money/budget.ts's budgetLabel: null for no budget, "Above ₦X" when open-ended (maxKobo
+// null with a minKobo set), "₦X to ₦Y" for a bounded range. A unit test checks the two agree.
+export function budgetText(minKobo: number | null, maxKobo: number | null): string | null {
+  if (minKobo === null) return null;
+  return maxKobo === null ? `Above ${formatNaira(minKobo)}` : `${formatNaira(minKobo)} to ${formatNaira(maxKobo)}`;
 }
 
 /** "Fri 27 Nov at 6:00 pm WAT": the E14 "What's next" wording ("{day} at {time} {ZONE}"). Null when the moment is not a date. */

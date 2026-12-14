@@ -1,6 +1,6 @@
 import { isValidTimeZone } from "../dates/timezone";
 import { nextYmd, parseYmd } from "../dates/format";
-import { isBudgetPreset, type BudgetPreset } from "../money/budget";
+import { isValidBudgetRange, type BudgetRange } from "../money/budget";
 import { normaliseSingleLine } from "./text";
 
 // Form rules for Start exchange (GCO-001, GCO-002, GCO-003). The database (create_exchange and its
@@ -16,7 +16,8 @@ export type DrawMode = "at_join_by" | "organiser_chooses";
 export type ExchangeInput = {
   name: string;
   note: string | null;
-  budget: BudgetPreset;
+  /** null = no budget (owner decision 2026-12-14: no mention of budget anywhere for participants). */
+  budget: BudgetRange | null;
   /** "2026-12-04", a calendar date in the organiser's zone. */
   joinByDate: string;
   drawMode: DrawMode;
@@ -51,6 +52,21 @@ function str(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+function num(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+// Reads the two flat fields a form/Server Action sends (budgetMinKobo, budgetMaxKobo) into a
+// BudgetRange, or null for "no budget". `valid` is false only for a shape the slider itself cannot
+// produce (a max sent without a min) — a generic "missing" error covers it, same as the database's
+// single `hint = 'budget'` for every budget-shape refusal.
+function parseBudget(input: Record<string, unknown>): { budget: BudgetRange | null; valid: boolean } {
+  const min = num(input.budgetMinKobo);
+  const max = num(input.budgetMaxKobo);
+  if (min === null) return { budget: null, valid: max === null };
+  return { budget: { minKobo: min, maxKobo: max }, valid: true };
+}
+
 // Step 1 (GCO-001). Name is required; note is optional and at most 280.
 export function validateBasics(name: string, note: string): ExchangeErrors {
   const errors: ExchangeErrors = {};
@@ -60,7 +76,9 @@ export function validateBasics(name: string, note: string): ExchangeErrors {
 }
 
 type DatesInput = Pick<ExchangeInput, "joinByDate" | "drawMode" | "drawTime" | "giftDay"> & {
-  budget: BudgetPreset | null;
+  /** null means "no budget" here too — a form only reaches this with a shape the slider cannot
+   * produce (e.g. a max without a min) if something else is broken, hence a single generic error. */
+  budget: BudgetRange | null;
 };
 
 // The wall-clock moment joining closes, as "2026-12-04T18:00". WHY the next midnight for "When I
@@ -81,7 +99,9 @@ export function joinByWall(input: Pick<DatesInput, "joinByDate" | "drawMode" | "
 // before the gift day in both draw modes; the join-by moment is in the future.
 export function validateBudgetAndDates(input: DatesInput, now: { ymd: string; hm: string }): ExchangeErrors {
   const errors: ExchangeErrors = {};
-  if (input.budget === null) errors.budget = "missing";
+  // WHY null is not an error here: it means "no budget" (owner decision 2026-12-14), a valid choice.
+  // Only a malformed range (the slider itself cannot produce one) is an error.
+  if (!isValidBudgetRange(input.budget)) errors.budget = "missing";
   if (!parseYmd(input.joinByDate)) errors.joinBy = "missing";
   if (!parseYmd(input.giftDay)) errors.giftDay = "missing";
   if (input.drawMode === "at_join_by" && !isHm(input.drawTime)) errors.drawTime = "missing";
@@ -110,7 +130,8 @@ export function parseExchangeInput(raw: unknown): Validation<ExchangeInput, Exch
   const errors: ExchangeErrors = {};
   if (name.length === 0) errors.name = "missing";
   if (Array.from(noteText).length > EXCHANGE_NOTE_MAX) errors.note = "too-long";
-  if (!isBudgetPreset(input.budget)) errors.budget = "missing";
+  const { budget, valid: budgetValid } = parseBudget(input);
+  if (!budgetValid || !isValidBudgetRange(budget)) errors.budget = "missing";
   const drawMode = isDrawMode(input.drawMode) ? input.drawMode : "at_join_by";
   if (!parseYmd(str(input.joinByDate))) errors.joinBy = "missing";
   if (!parseYmd(str(input.giftDay))) errors.giftDay = "missing";
@@ -122,13 +143,13 @@ export function parseExchangeInput(raw: unknown): Validation<ExchangeInput, Exch
     // WHY not a field error: the person cannot fix a zone, so the caller treats this as a failure.
     return { ok: false, errors: {} };
   }
-  if (Object.keys(errors).length > 0 || !isBudgetPreset(input.budget)) return { ok: false, errors };
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
     value: {
       name,
       note: noteText === "" ? null : noteText,
-      budget: input.budget,
+      budget,
       joinByDate: str(input.joinByDate),
       drawMode,
       drawTime,

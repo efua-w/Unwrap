@@ -45,7 +45,17 @@ export const EXCHANGE_COPY = {
     dates: {
       title: "Budget and dates",
       intro: "Fewer dates is easier for everyone. Names are drawn when joining closes, unless you choose otherwise.",
+      budgetToggleLegend: "Budget",
+      budgetToggleOn: "Set a budget",
+      budgetToggleOff: "No budget",
       budgetLegend: "Budget per gift",
+      // Board Org-Budget-nobudget-*: shown only to the organiser configuring the exchange, in place
+      // of the slider. Never shown to participants (CLAUDE.md: no mention of budget when there is none).
+      // WHY not "won't be nudged" (reviewer R1-6, 2026-12-14): only the Nudge action/button is removed
+      // for a no-budget exchange (GCO-008); the automatic wishlist reminder email (E23) is still sent
+      // regardless of budget. The line only claims what is actually built, never a promise about every
+      // reminder email (CLAUDE.md "never promise something that isn't built").
+      noBudgetHelper: "No one will see a budget for this exchange, and you won't be able to send a Nudge for it.",
       joinBy: "Join by",
       giftDay: "Gift day",
       drawLegend: "When are names drawn?",
@@ -206,6 +216,13 @@ export const EXCHANGE_COPY = {
     loadError: "We couldn't load your exchanges. Your wishlists still work.",
   },
 } as const;
+
+// Joins a header sub-line with the "Everyone spends {budget}" clause, which is absent for a
+// no-budget exchange (owner decision 2026-12-14: no mention of budget anywhere for participants,
+// so the clause and its separator are dropped entirely, never replaced with placeholder text).
+export function withSpendsLine(line: string, spends: string | null): string {
+  return spends === null ? line : `${line} · ${spends}`;
+}
 
 export const DRAW_MODE_OPTIONS = [
   { value: "at_join_by", label: EXCHANGE_COPY.flow.dates.drawAuto },

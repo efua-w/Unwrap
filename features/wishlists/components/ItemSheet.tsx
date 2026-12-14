@@ -75,11 +75,23 @@ type Props = {
   description?: string;
   /** Replaces the helper under Price, such as the exchange budget (GCO-004 S49). */
   priceHelper?: string;
+  /** The "over-budget" error's message (GC-021 owner decision 2026-12-14 option B, exchange_ideas only). */
+  priceCapError?: string;
 };
 
 // WHY the parent remounts this (a new `key`) for each opening: "Add another" starts empty, and
 // editing starts from the saved item.
-export function ItemSheet({ open, onClose, actions, signedOutNext, item, onSaved, description, priceHelper }: Props) {
+export function ItemSheet({
+  open,
+  onClose,
+  actions,
+  signedOutNext,
+  item,
+  onSaved,
+  description,
+  priceHelper,
+  priceCapError,
+}: Props) {
   const router = useRouter();
   const formId = useId();
   const { online, reportNetworkError } = useNetworkStatus();
@@ -188,7 +200,13 @@ export function ItemSheet({ open, onClose, actions, signedOutNext, item, onSaved
           placeholder="0"
           helper={priceHelper ?? COPY.priceHelper}
           error={
-            errors.price === "too-large" ? COPY.priceTooLarge : errors.price ? COPY.priceNotWhole : undefined
+            errors.price === "too-large"
+              ? COPY.priceTooLarge
+              : errors.price === "over-budget"
+                ? priceCapError
+                : errors.price
+                  ? COPY.priceNotWhole
+                  : undefined
           }
           value={values.price}
           onChange={(event) => set("price", event.target.value)}

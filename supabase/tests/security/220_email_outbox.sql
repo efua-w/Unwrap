@@ -107,14 +107,16 @@ begin
   perform set_config(slot, v::text, true);
 end $$;
 
+-- WHY two budget literals (owner decision 2026-12-14, reversing the fixed-presets decision): a free
+-- min/max range in kobo; '10k_20k' becomes the default ₦10,000-₦20,000 range (1000000, 2000000 kobo).
 create function pg_temp.mk(
   p_name text,
   mode text default 'at_join_by',
   approval text default 'false'
 ) returns text
 language sql as $$
-  select format('select public.create_exchange(%L, null, %L, current_date + 10, %L, %L, current_date + 20, %L, true, %s)',
-    p_name, '10k_20k', mode, '18:00', 'Africa/Lagos', approval)
+  select format('select public.create_exchange(%L, null, %L, %L, current_date + 10, %L, %L, current_date + 20, %L, true, %s)',
+    p_name, '1000000', '2000000', mode, '18:00', 'Africa/Lagos', approval)
 $$;
 
 -- No passwords, no real addresses: the .test TLD can never reach an inbox.
@@ -455,14 +457,17 @@ select ok(
    from jsonb_array_elements(current_setting('test.claim1')::jsonb) c where c ->> 'template' = 'E09'),
   'E09 carries no other name and no token');
 -- Round 3: the claim also carries what E06 shows (budget, join-by, gift day, note). Only E06 gets them.
+-- WHY two budget columns (owner decision 2026-12-14, reversing the fixed-presets decision): the claim's
+-- single budget_preset text column was replaced by budget_min_kobo, budget_max_kobo integers.
 select is(
-  (select format('%s/%s/%s/%s', c ->> 'budget_preset', (c ->> 'join_by_at' is not null)::text,
+  (select format('%s/%s/%s/%s', (c ->> 'budget_min_kobo') || '-' || (c ->> 'budget_max_kobo'), (c ->> 'join_by_at' is not null)::text,
                  (c ->> 'gift_day' is not null)::text, (c ? 'note')::text)
    from jsonb_array_elements(current_setting('test.claim1')::jsonb) c
    where c ->> 'template' = 'E06'),
-  '10k_20k/true/true/true', 'E06 carries the budget preset, join-by, gift day and the note field');
+  '1000000-2000000/true/true/true', 'E06 carries the budget range, join-by, gift day and the note field');
 select ok(
-  (select bool_and(c ->> 'budget_preset' is null and c ->> 'join_by_at' is null and c ->> 'gift_day' is null and c ->> 'note' is null)
+  (select bool_and(c ->> 'budget_min_kobo' is null and c ->> 'budget_max_kobo' is null
+       and c ->> 'join_by_at' is null and c ->> 'gift_day' is null and c ->> 'note' is null)
    from jsonb_array_elements(current_setting('test.claim1')::jsonb) c where c ->> 'template' not in ('E06', 'E19', 'E21'))
   and coalesce((select bool_and(c ->> 'join_by_at' is null and c ->> 'note' is null)
        from jsonb_array_elements(current_setting('test.claim1')::jsonb) c where c ->> 'template' in ('E19', 'E21')), true),
@@ -475,7 +480,7 @@ select is(
    -- WHY 'changes' is allowed (slice 13, owner decision Q8 2026-11-29): the claim carries a JSONB column for E11 only,
    -- listing changed fields with before/after values (budget or gift day), never a person or pair.
    where k not in ('id', 'template', 'to_email', 'to_name', 'to_timezone', 'exchange_id', 'exchange_name', 'other_name',
-                   'invite_token', 'attempts', 'budget_preset', 'join_by_at', 'gift_day', 'note', 'draw_mode', 'draw_at', 'people_count', 'revealed', 'changes')),
+                   'invite_token', 'attempts', 'budget_min_kobo', 'budget_max_kobo', 'join_by_at', 'gift_day', 'note', 'draw_mode', 'draw_at', 'people_count', 'revealed', 'changes')),
   0, 'a claimed row has no column for a draw result, a pair, an assignment, a reservation or a second address');
 -- Slice 8 (owner decision 2026-11-18 4): the claim also carries the draw mode and time, for E10 only, and E10 is a known
 -- template. They fail until the readiness_and_nudges migration is applied.

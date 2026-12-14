@@ -6,7 +6,7 @@ import { drawnListSubline } from "@/features/exchange-list/copy";
 import { DetailRows } from "@/features/joining/components/DetailRows";
 import { formatDayTime, formatYmdDay, zoneShortName } from "@/lib/dates/format";
 import { budgetLabel } from "@/lib/money/budget";
-import { EXCHANGE_COPY } from "../copy";
+import { EXCHANGE_COPY, withSpendsLine } from "../copy";
 import { COMPLETE_COPY } from "../finish-copy";
 import { peopleIn } from "../people";
 import type { MemberExchange, OrganiserExchange, OwnListSummary } from "../types";
@@ -31,6 +31,7 @@ export function ExchangeComplete(props: Props) {
   const organiser = props.role === "organiser";
   const takingPart = organiser ? props.exchange.takingPart : true;
   const gift = formatYmdDay(e.giftDay) ?? "";
+  const budget = budgetLabel(e.budget);
   const list: OwnListSummary | null = e.myList;
   const people = organiser ? (takingPart ? props.exchange.people : props.exchange.people.filter((p) => !p.isMe)) : props.exchange.people;
   const count = organiser ? peopleIn(takingPart, props.exchange.peopleCount) : props.exchange.people.length;
@@ -48,7 +49,10 @@ export function ExchangeComplete(props: Props) {
       <ExchangeDetailHeader name={e.name} tint={e.tint}>
         <p className="text-body-base-regular text-text-default">{COMPLETE_COPY.headerLine(gift)}</p>
         <p className="text-body-sm-regular text-text-muted">
-          {organiser ? (takingPart ? DRAW_COPY.organiserTakingPart : DRAW_COPY.justOrganisingLine) : copy.organisedBy(props.exchange.organiserName)} · {copy.spends(budgetLabel(e.budget))}
+          {withSpendsLine(
+            organiser ? (takingPart ? DRAW_COPY.organiserTakingPart : DRAW_COPY.justOrganisingLine) : copy.organisedBy(props.exchange.organiserName),
+            budget === null ? null : copy.spends(budget),
+          )}
         </p>
       </ExchangeDetailHeader>
 

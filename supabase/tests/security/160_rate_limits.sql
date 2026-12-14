@@ -98,14 +98,14 @@ select is((select count(*)::int from public.wishlist_items where wishlist_id = c
 
 -- 9-10. Exchanges: 10 an hour, the 11th is refused.
 select is(pg_temp.burst('b0000000-0000-4000-8000-000000001603',
-  $$select public.create_exchange('T160', null, '10k_20k', current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', true, false)$$, 10),
+  $$select public.create_exchange('T160', null, 1000000, 2000000, current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', true, false)$$, 10),
   '10/err:P0429', '10 exchanges in an hour are allowed and the 11th is refused');
 select is((select count(*)::int from public.exchanges where organiser_id = 'b0000000-0000-4000-8000-000000001603'),
   10, 'the refused exchange was not stored');
 
 -- 11. A refused attempt does not count (it rolls back), and a failed validation does not use up the limit.
 select is(pg_temp.try_as('b0000000-0000-4000-8000-000000001604',
-  $$select public.create_exchange('', null, '10k_20k', current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', true, false)$$),
+  $$select public.create_exchange('', null, 1000000, 2000000, current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', true, false)$$),
   'err:22023', 'a refused exchange (blank name) is refused for its own reason');
 select is((select count(*)::int from private.rate_limits where key = 'create_exchange:b0000000-0000-4000-8000-000000001604'),
   0, 'a refused exchange leaves no count behind');

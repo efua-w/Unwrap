@@ -1,6 +1,6 @@
 import type { ExchangeTint } from "@/components/ui/ExchangeTag";
 import type { Schedule } from "@/features/exchanges/types";
-import type { BudgetPreset } from "@/lib/money/budget";
+import type { BudgetRange } from "@/lib/money/budget";
 import type { OwnerWishlistItem, OwnerWishlistSummary } from "@/features/wishlists/types";
 
 export type { OwnerWishlistItem, OwnerWishlistSummary };
@@ -25,7 +25,7 @@ export type ExchangeListContext = Schedule & {
   id: string;
   name: string;
   tint: ExchangeTint;
-  budget: BudgetPreset;
+  budget: BudgetRange | null;
   isOrganiser: boolean;
   takingPart: boolean;
   /** Names are drawn (or the gift day has passed): the list can only be added when nothing is attached, or removed (GC-010). */

@@ -3,6 +3,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/validation/wishlist";
 import { parseMyExchangeList } from "@/features/exchange-list/parse";
+import { isValidBudgetRange, type BudgetRange } from "@/lib/money/budget";
 import { activeReopen, effectiveJoinBy } from "./join-by";
 import { parseRepairStatus } from "./repair";
 import type { CancelledExchangeView, ExchangeForEdit, ExchangeListItem, HandOverCandidate, MemberExchange, OrganiserExchange, OrganiserRepairStatus, OwnListSummary, PersonLine } from "./types";
@@ -15,13 +16,25 @@ import type { CancelledExchangeView, ExchangeForEdit, ExchangeListItem, HandOver
 type VisibleRow = Database["public"]["Views"]["exchanges_visible"]["Row"];
 type ExchangeStatus = Database["public"]["Enums"]["exchange_status"];
 
+// null = no budget (owner decision 2026-12-14); any other shape means the view or the database
+// constraint is broken, so it fails loudly instead of rendering a half-empty exchange.
+export function budgetFromView(minKobo: number | null, maxKobo: number | null): BudgetRange | null {
+  if (minKobo === null) {
+    if (maxKobo !== null) throw new Error("exchanges_visible returned an incomplete row.");
+    return null;
+  }
+  const range = { minKobo, maxKobo };
+  if (!isValidBudgetRange(range)) throw new Error("exchanges_visible returned an incomplete row.");
+  return range;
+}
+
 // WHY: Postgres reports every view column as nullable, but these are NOT NULL columns of
 // public.exchanges seen through a plain projection. A null here means the view is broken, so it fails
 // loudly instead of rendering a half-empty exchange.
 export function fromView(row: VisibleRow) {
-  const { id, organiser_id, name, budget_preset, join_by_at, draw_mode, gift_day, approval_required, tint, created_at } = row;
+  const { id, organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, gift_day, approval_required, tint, created_at } = row;
   if (
-    id === null || organiser_id === null || name === null || budget_preset === null || join_by_at === null ||
+    id === null || organiser_id === null || name === null || join_by_at === null ||
     draw_mode === null || gift_day === null || approval_required === null || tint === null || created_at === null
   ) {
     throw new Error("exchanges_visible returned an incomplete row.");
@@ -29,7 +42,8 @@ export function fromView(row: VisibleRow) {
   return {
     // WHY the later of the two (item 127, GCO-007): after a reopen, joining closes at the reopened moment, so every reader of the
     // join-by (last join day, early-joiner promise, edit form) sees the date that is real.
-    id, organiserId: organiser_id, name, note: row.note, budget: budget_preset, joinByAt: effectiveJoinBy(join_by_at, row.reopened_join_by_at),
+    id, organiserId: organiser_id, name, note: row.note, budget: budgetFromView(budget_min_kobo, budget_max_kobo),
+    joinByAt: effectiveJoinBy(join_by_at, row.reopened_join_by_at),
     reopenedUntil: activeReopen(row.reopened_join_by_at), drawMode: draw_mode,
     drawAt: row.draw_at, giftDay: gift_day, approvalRequired: approval_required, tint, createdAt: created_at,
     isPast: row.cancelled_at !== null || row.completed_at !== null, cancelled: row.cancelled_at !== null,
@@ -70,6 +84,7 @@ export async function listMyExchanges(viewerId: string): Promise<ExchangeListIte
     return {
       id: exchange.id,
       name: exchange.name,
+      budget: exchange.budget,
       tint: exchange.tint,
       joinByAt: exchange.joinByAt,
       drawMode: exchange.drawMode,

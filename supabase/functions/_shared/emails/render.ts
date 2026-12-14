@@ -22,7 +22,7 @@ function greeting(name: string | null): string {
 // The board's E06 detail rows. A row whose value is missing or unreadable is left out, never guessed.
 function inviteDetails(input: RenderInput, other: string): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = [];
-  const budget = input.budgetPreset ? budgetText(input.budgetPreset) : null;
+  const budget = budgetText(input.budgetMinKobo, input.budgetMaxKobo);
   if (budget) rows.push({ label: "Budget per gift", value: budget });
   const joinBy = input.joinByAt ? formatMoment(input.joinByAt, input.toTimezone) : null;
   if (joinBy) rows.push({ label: "Join by", value: joinBy });
@@ -36,7 +36,7 @@ function inviteDetails(input: RenderInput, other: string): { label: string; valu
 // The budget and gift-day rows of E19 and E21 (boards Email-E19, -E21). A missing value leaves its row out.
 function drawDetails(input: RenderInput): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = [];
-  const budget = input.budgetPreset ? budgetText(input.budgetPreset) : null;
+  const budget = budgetText(input.budgetMinKobo, input.budgetMaxKobo);
   if (budget) rows.push({ label: "Budget per gift", value: budget });
   const gift = input.giftDay ? formatGiftDay(input.giftDay) : null;
   if (gift) rows.push({ label: "Gift day", value: gift });
@@ -320,13 +320,15 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
         let label = "";
         if (change.field === "budget") {
           label = "Budget";
-          wasText = budgetText(change.was);
-          nowText = budgetText(change.now);
-        } else if (change.field === "gift_day") {
+          const was = typeof change.was === "object" && change.was !== null ? change.was : { min: null, max: null };
+          const now = typeof change.now === "object" && change.now !== null ? change.now : { min: null, max: null };
+          wasText = budgetText(was.min, was.max);
+          nowText = budgetText(now.min, now.max);
+        } else if (change.field === "gift_day" && typeof change.was === "string" && typeof change.now === "string") {
           label = "Gift day";
           wasText = formatGiftDay(change.was);
           nowText = formatGiftDay(change.now);
-        } else if (change.field === "join_by") {
+        } else if (change.field === "join_by" && typeof change.was === "string" && typeof change.now === "string") {
           label = "Join by";
           wasText = formatMoment(change.was, input.toTimezone);
           nowText = formatMoment(change.now, input.toTimezone);

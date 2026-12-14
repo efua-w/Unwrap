@@ -96,6 +96,7 @@ function item(over: Partial<ExchangeListItem> = {}): ExchangeListItem {
   return {
     id: "e1",
     name: "Office Secret Santa",
+    budget: { minKobo: 1_000_000, maxKobo: 2_000_000 },
     tint: "sand",
     joinByAt: "2026-11-27T17:00:00Z",
     drawMode: "at_join_by",
@@ -177,6 +178,9 @@ describe("orderBlocks (AC-5)", () => {
   });
   it("gives members no organiser blocks", () => {
     expect(orderBlocks([row({ waiting: ["Tolu"], readiness })], NOW)).toEqual([]);
+  });
+  it("shows no readiness/Nudge block for a no-budget exchange (owner decision 2026-12-14)", () => {
+    expect(orderBlocks([row({ readiness }, { ...org, budget: null })], NOW)).toEqual([]);
   });
   it("shows the invite block for an organiser who is alone while joining is open", () => {
     expect(orderBlocks([row({}, { ...org, peopleCount: 1 })], NOW).map((b) => b.kind)).toEqual(["alone"]);

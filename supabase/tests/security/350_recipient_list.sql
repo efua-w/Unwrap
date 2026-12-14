@@ -86,8 +86,8 @@ $$;
 
 create function pg_temp.mk(p_name text, taking text default 'true') returns text
 language sql as $$
-  select format('select public.create_exchange(%L, null, %L, current_date + 10, %L, %L, current_date + 20, %L, %s, false)',
-    p_name, '10k_20k', 'organiser_chooses', '18:00', 'Africa/Lagos', taking)
+  select format('select public.create_exchange(%L, null, %s, %s, current_date + 10, %L, %L, current_date + 20, %L, %s, false)',
+    p_name, 1000000, 2000000, 'organiser_chooses', '18:00', 'Africa/Lagos', taking)
 $$;
 
 -- No passwords, no real addresses: the .test TLD can never reach an inbox.

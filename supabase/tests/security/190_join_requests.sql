@@ -140,8 +140,8 @@ create function pg_temp.mk(
   approval text default 'false'
 ) returns text
 language sql as $$
-  select format('select public.create_exchange(%L, %L, %L, current_date + 10, %L, %L, current_date + 20, %L, %s, %s)',
-    p_name, p_note, '10k_20k', mode, '18:00', 'Africa/Lagos', taking, approval)
+  select format('select public.create_exchange(%L, %L, %s, %s, current_date + 10, %L, %L, current_date + 20, %L, %s, %s)',
+    p_name, p_note, 1000000, 2000000, mode, '18:00', 'Africa/Lagos', taking, approval)
 $$;
 
 -- No passwords, no real addresses: the .test TLD can never reach an inbox.

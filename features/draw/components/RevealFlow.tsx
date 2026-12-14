@@ -28,8 +28,8 @@ type Props = {
   assignmentId: string;
   /** From the database: the giver has tapped Reveal at least once, on any device. Never the name. */
   revealedBefore: boolean;
-  /** "₦15,000 to ₦25,000" and "Sat 19 Dec", ready to print. */
-  spend: string;
+  /** "₦15,000 to ₦25,000", ready to print. Null for a no-budget exchange: the row is left out. */
+  spend: string | null;
   giftDay: string;
   zoneLine: string;
   closeHref: string;
@@ -167,7 +167,7 @@ export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBef
         </div>
         <DetailRows
           rows={[
-            { label: copy.spend, value: spend },
+            ...(spend !== null ? [{ label: copy.spend, value: spend }] : []),
             { label: copy.giftsLabel, value: giftDay },
           ]}
           zoneLine={zoneLine}

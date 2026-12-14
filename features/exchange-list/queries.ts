@@ -1,7 +1,8 @@
 import "server-only";
-import { fromView } from "@/features/exchanges/queries";
+import { budgetFromView, fromView } from "@/features/exchanges/queries";
 import { listMyWishlists } from "@/features/wishlists/queries";
 import { createClient } from "@/lib/supabase/server";
+import type { BudgetRange } from "@/lib/money/budget";
 import { isUuid } from "@/lib/validation/wishlist";
 import { parseMyExchangeList } from "./parse";
 import type { ExchangeListContext, MyExchangeList, MyIdeas, OwnerWishlistSummary } from "./types";
@@ -115,7 +116,51 @@ export async function getMyIdeas(exchangeId: string, viewerId: string): Promise<
   };
 }
 
+// The exchange's budget alone (GC-021, owner decision 2026-12-14, option B): the hard price cap on an
+// exchange_ideas item. Null when the exchange cannot be read or has no budget — either way there is
+// nothing to cap against. Never use this for a personal wishlist item: it isn't tied to one exchange.
+export async function getExchangeBudget(id: string): Promise<BudgetRange | null> {
+  if (!isUuid(id)) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("exchanges_visible")
+    .select("budget_min_kobo, budget_max_kobo")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return null;
+  try {
+    return budgetFromView(data.budget_min_kobo, data.budget_max_kobo);
+  } catch {
+    return null;
+  }
+}
+
 // The person's own personal lists, for the picker and the current row. Ideas lists never appear.
 export async function getMyPersonalLists(): Promise<OwnerWishlistSummary[]> {
   return listMyWishlists();
+}
+
+// R1-3 (reviewer round 1, 2026-12-14): the price cap must be checked against the exchange the
+// ideas LIST actually belongs to, never an exchange id the caller supplies. A caller-supplied id
+// (wrong, no-budget, or made up) would otherwise skip the cap entirely even though Row Level
+// Security would still allow the write. Read-only, scoped to the caller's own live list by RLS
+// (wishlists_select_own_live); returns null for anything that is not that caller's own live
+// exchange_ideas list, so a mismatched or forged id never resolves to someone else's budget.
+export async function getIdeasListExchangeId(listId: string): Promise<string | null> {
+  if (!isUuid(listId)) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("wishlists").select("exchange_id, kind").eq("id", listId).maybeSingle();
+  if (error || !data || data.kind !== "exchange_ideas" || !data.exchange_id) return null;
+  return data.exchange_id;
+}
+
+// Same guarantee as getIdeasListExchangeId, but starting from the item (updateIdeaItem only has the
+// item id, not its list). Two reads, not a join, so each stays under the caller's own RLS exactly
+// as the rest of this file does.
+export async function getIdeaItemExchangeId(itemId: string): Promise<string | null> {
+  if (!isUuid(itemId)) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("wishlist_items").select("wishlist_id").eq("id", itemId).maybeSingle();
+  if (error || !data) return null;
+  return getIdeasListExchangeId(data.wishlist_id);
 }

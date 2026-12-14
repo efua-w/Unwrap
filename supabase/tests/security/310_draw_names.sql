@@ -110,8 +110,8 @@ end $$;
 
 create function pg_temp.mk(p_name text, p_taking boolean) returns text
 language sql as $$
-  select format('select public.create_exchange(%L, null, %L, current_date + 10, %L, %L, current_date + 20, %L, %s, true)',
-    p_name, '10k_20k', 'organiser_chooses', '18:00', 'Africa/Lagos', p_taking::text)
+  select format('select public.create_exchange(%L, null, %s, %s, current_date + 10, %L, %L, current_date + 20, %L, %s, true)',
+    p_name, 1000000, 2000000, 'organiser_chooses', '18:00', 'Africa/Lagos', p_taking::text)
 $$;
 
 -- No passwords, no real addresses: the .test TLD can never reach an inbox.
@@ -514,15 +514,15 @@ do $fx$ begin
   perform pg_temp.claim_as_svc(50, 'test.claim_draw');
 end $fx$;
 select is(
-  (select string_agg(format('%s:%s:%s:%s:%s:%s', c ->> 'template', c ->> 'to_name', coalesce(c ->> 'other_name', '-'),
-                            c ->> 'budget_preset', (c ->> 'gift_day' is not null)::text, c ->> 'people_count'), '|'
+  (select string_agg(format('%s:%s:%s:%s:%s:%s:%s', c ->> 'template', c ->> 'to_name', coalesce(c ->> 'other_name', '-'),
+                            c ->> 'budget_min_kobo', c ->> 'budget_max_kobo', (c ->> 'gift_day' is not null)::text, c ->> 'people_count'), '|'
                      order by c ->> 'exchange_name', c ->> 'template', c ->> 'to_name')
    from jsonb_array_elements(current_setting('test.claim_draw')::jsonb) c
    where c ->> 'template' in ('E19', 'E21') and c ->> 'exchange_name' in ('T310 Pool', 'T310 Quiet')),
-  'E19:Ada:Ada:10k_20k:true:5|E19:Bola:Ada:10k_20k:true:5|E19:Chi:Ada:10k_20k:true:5|E19:Dayo:Ada:10k_20k:true:5'
-  || '|E19:Hana:Gbemi:10k_20k:true:4|E19:Ife:Gbemi:10k_20k:true:4|E19:Jide:Gbemi:10k_20k:true:4|E19:Kemi:Gbemi:10k_20k:true:4'
-  || '|E21:Gbemi:-:10k_20k:true:4',
-  'E19 carries the organiser''s name, the budget, the gift day and the people count; E21 the same without a name');
+  'E19:Ada:Ada:1000000:2000000:true:5|E19:Bola:Ada:1000000:2000000:true:5|E19:Chi:Ada:1000000:2000000:true:5|E19:Dayo:Ada:1000000:2000000:true:5'
+  || '|E19:Hana:Gbemi:1000000:2000000:true:4|E19:Ife:Gbemi:1000000:2000000:true:4|E19:Jide:Gbemi:1000000:2000000:true:4|E19:Kemi:Gbemi:1000000:2000000:true:4'
+  || '|E21:Gbemi:-:1000000:2000000:true:4',
+  'E19 carries the organiser''s name, the budget range, the gift day and the people count; E21 the same without a name');
 select ok(
   coalesce((select bool_and(c ->> 'people_count' is null) from jsonb_array_elements(current_setting('test.claim_draw')::jsonb) c
    where c ->> 'template' not in ('E19', 'E21')), true)
@@ -530,7 +530,7 @@ select ok(
    -- WHY 'revealed' is allowed (slice 12, owner decision Q1 2026-11-24): the claim gains one column, E24 only, the reader's own
    -- reveal flag. Test 370 pins the exact column list.
    where k not in ('id', 'template', 'to_email', 'to_name', 'to_timezone', 'exchange_id', 'exchange_name', 'other_name',
-                   'invite_token', 'attempts', 'budget_preset', 'join_by_at', 'gift_day', 'note', 'draw_mode', 'draw_at', 'people_count', 'revealed')),
+                   'invite_token', 'attempts', 'budget_min_kobo', 'budget_max_kobo', 'join_by_at', 'gift_day', 'note', 'draw_mode', 'draw_at', 'people_count', 'revealed')),
   'only E19 and E21 carry a people count, and a claimed row has no column for a pair or an assignment');
 
 -- 26. Q6: a names_drawn event for each person taking part (Eze too: the email toggle does not stop it), none for the

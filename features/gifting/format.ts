@@ -105,6 +105,6 @@ export function recipientFirstName(list: Pick<RecipientList, "displayName">): st
 
 // The budget as budgetLabel prints it ("Above ₦50,000" for the top preset) does not read after "Spend", so the word goes
 // lower-case: "Spend above ₦50,000." The other presets read as they are: "Spend ₦15,000 to ₦25,000."
-export function spendWords(spend: string): string {
-  return spend.replace(/^Above /, "above ");
+export function spendWords(spend: string | null): string | null {
+  return spend === null ? null : spend.replace(/^Above /, "above ");
 }

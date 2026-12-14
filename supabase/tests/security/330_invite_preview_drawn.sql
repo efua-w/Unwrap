@@ -65,8 +65,8 @@ end $$;
 
 create function pg_temp.mk(p_name text, p_taking boolean) returns text
 language sql as $$
-  select format('select public.create_exchange(%L, null, %L, current_date + 10, %L, %L, current_date + 20, %L, %s, true)',
-    p_name, '10k_20k', 'organiser_chooses', '18:00', 'Africa/Lagos', p_taking::text)
+  select format('select public.create_exchange(%L, null, %s, %s, current_date + 10, %L, %L, current_date + 20, %L, %s, true)',
+    p_name, 1000000, 2000000, 'organiser_chooses', '18:00', 'Africa/Lagos', p_taking::text)
 $$;
 
 -- No passwords, no real addresses: the .test TLD can never reach an inbox.
@@ -180,7 +180,7 @@ select ok(
 -- 5. The preview keeps exactly the same keys, so it carries no pair, giver, member or assignment.
 select is(
   (select string_agg(k, ',' order by k collate "C") from jsonb_object_keys(pg_temp.preview(current_setting('test.tok_d'))) k),
-  'budget_preset,can_ask,cancelled_at,closed_at,draw_at,draw_mode,exchange_name,gift_day,inviter_name,join_by_at,joined_count,status,tint',
+  'budget_max_kobo,budget_min_kobo,can_ask,cancelled_at,closed_at,draw_at,draw_mode,exchange_name,gift_day,inviter_name,join_by_at,joined_count,status,tint',
   'the drawn preview carries the same keys as before');
 
 -- 6. No member's name or id appears anywhere in it (the inviter is the organiser and is allowed).

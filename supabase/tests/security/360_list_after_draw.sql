@@ -68,10 +68,12 @@ begin
   end;
 end $$;
 
+-- WHY two budget params (owner decision 2026-12-14, budget-range-no-preset): a free min/max kobo range,
+-- with a default of a valid ₦10,000-₦20,000 range (no test here depends on the budget value itself).
 create function pg_temp.mk(p_name text) returns text
 language sql as $$
-  select format('select public.create_exchange(%L, null, %L, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
-    p_name, '10k_20k', 'organiser_chooses', '18:00', 'Africa/Lagos')
+  select format('select public.create_exchange(%L, null, %s, %s, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
+    p_name, 1000000, 2000000, 'organiser_chooses', '18:00', 'Africa/Lagos')
 $$;
 
 -- No passwords, no real addresses: the .test TLD can never reach an inbox.

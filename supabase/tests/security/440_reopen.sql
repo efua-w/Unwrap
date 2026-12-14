@@ -64,8 +64,8 @@ end $$;
 
 create function pg_temp.mk(p_name text, p_mode text, p_taking boolean) returns text
 language sql as $$
-  select format('select public.create_exchange(%L, null, %L, current_date + 3, %L, %L, current_date + 40, %L, %s, true)',
-    p_name, '10k_20k', p_mode, '18:00', 'Africa/Lagos', p_taking::text)
+  select format('select public.create_exchange(%L, null, %L, %L, current_date + 3, %L, %L, current_date + 40, %L, %s, true)',
+    p_name, 1000000, 2000000, p_mode, '18:00', 'Africa/Lagos', p_taking::text)
 $$;
 
 create function pg_temp.mk_user(uid uuid, mail text, meta jsonb) returns void
@@ -226,7 +226,7 @@ do $fx$ begin
 end $fx$;
 do $fx$ begin
   perform set_config('test.update_w', pg_temp.val_as(pg_temp.u(1), format(
-    $q$(select count(*) from (select public.update_exchange(%L, 'T440 W', null, '10k_20k', (current_date + 5)::date, 'at_join_by', '18:00'::time, (current_date + 40)::date, 'Africa/Lagos', false)) s)$q$,
+    $q$(select count(*) from (select public.update_exchange(%L, 'T440 W', null, 1000000, 2000000, (current_date + 5)::date, 'at_join_by', '18:00'::time, (current_date + 40)::date, 'Africa/Lagos', false)) s)$q$,
     current_setting('test.ex_w'))), true);
 end $fx$;
 select is(

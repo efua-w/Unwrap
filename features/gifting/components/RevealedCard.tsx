@@ -14,8 +14,8 @@ type Props = {
   exchangeId: string;
   assignmentId: string;
   placement: ActionCardPlacement;
-  /** "₦15,000 to ₦25,000" and "Sat 19 Dec": the exchange's own facts, safe in the server HTML. */
-  spend: string;
+  /** "₦15,000 to ₦25,000" and "Sat 19 Dec": the exchange's own facts, safe in the server HTML. Null for no budget. */
+  spend: string | null;
   giftDay: string;
 };
 

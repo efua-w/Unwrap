@@ -3,6 +3,7 @@ import { formatUpdated } from "../../lib/dates/format-updated.ts";
 import { formatNaira, groupNairaInput, nairaInputFromKobo, NAIRA_MAX, parseNairaInput } from "../../lib/money/naira.ts";
 import { clampCodePoints, normaliseSingleLine } from "../../lib/validation/text.ts";
 import {
+  budgetCapError,
   isUuid,
   normaliseLink,
   normaliseNote,
@@ -151,6 +152,21 @@ describe("validateItemInput (GC-021)", () => {
       errors: { name: "missing", price: "not-whole-naira", link: "invalid" },
     });
     expect(validateItemInput({ name: "x", price: "2000000000" })).toEqual({ ok: false, errors: { price: "too-large" } });
+  });
+});
+
+describe("budgetCapError (GC-021, owner decision 2026-12-14 option B: exchange_ideas hard price cap)", () => {
+  it("flags a price over the exchange's budget maximum", () => {
+    expect(budgetCapError({ minKobo: 1_000_000, maxKobo: 2_000_000 }, 2_550_000)).toBe("over-budget");
+  });
+  it("allows a price at or under the maximum", () => {
+    expect(budgetCapError({ minKobo: 1_000_000, maxKobo: 2_000_000 }, 2_000_000)).toBeUndefined();
+    expect(budgetCapError({ minKobo: 1_000_000, maxKobo: 2_000_000 }, 500_000)).toBeUndefined();
+  });
+  it("never caps an open-ended budget, no budget, or no price", () => {
+    expect(budgetCapError({ minKobo: 1_000_000, maxKobo: null }, 100_000_000)).toBeUndefined();
+    expect(budgetCapError(null, 100_000_000)).toBeUndefined();
+    expect(budgetCapError({ minKobo: 1_000_000, maxKobo: 2_000_000 }, null)).toBeUndefined();
   });
 });
 

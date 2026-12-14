@@ -5,22 +5,28 @@
 // The create flow passes `locked={false}` (or omits it); the edit form after the draw passes `locked={true}`
 // for fields that cannot change (name, note, join-by, draw mode, draw time).
 
+import { BudgetSlider } from "@/components/ui/BudgetSlider";
 import { DateField } from "@/components/ui/DateField";
 import { Field } from "@/components/ui/Field";
-import { RadioGroup, type RadioOption } from "@/components/ui/RadioGroup";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { TimeField12 } from "@/components/ui/TimeField12";
 import { localTodayYmd } from "@/lib/dates/calendar";
 import { zoneShortName } from "@/lib/dates/format";
-import { BUDGET_PRESETS, budgetLabel, type BudgetPreset } from "@/lib/money/budget";
+import { type BudgetRange } from "@/lib/money/budget";
 import { EXCHANGE_NAME_MAX, EXCHANGE_NOTE_MAX, type ExchangeErrors, type FieldKey } from "@/lib/validation/exchange";
 import { DRAW_MODE_OPTIONS, EXCHANGE_COPY, errorLine } from "../copy";
 import { runSummary } from "../summary";
 
+// The slider's starting range (owner decision 2026-12-14): the default shown on the designs,
+// ₦10,000 to ₦20,000, both when the organiser switches "Set a budget" on and as the form's
+// initial value (board Org-Budget-default-m: "Set a budget" is the active tab by default).
+export const DEFAULT_BUDGET: BudgetRange = { minKobo: 1_000_000, maxKobo: 2_000_000 };
+
 export type ExchangeFieldsState = {
   name: string;
   note: string;
-  budget: BudgetPreset | "";
+  /** null = no budget (owner decision 2026-12-14: no mention of budget anywhere for participants). */
+  budget: BudgetRange | null;
   joinByDate: string;
   giftDay: string;
   drawMode: "at_join_by" | "organiser_chooses";
@@ -32,11 +38,6 @@ export type ExchangeFieldsSetter = <K extends keyof ExchangeFieldsState>(
   value: ExchangeFieldsState[K],
   clears?: readonly FieldKey[],
 ) => void;
-
-export const BUDGET_OPTIONS: readonly RadioOption<BudgetPreset>[] = BUDGET_PRESETS.map((value) => ({
-  value,
-  label: budgetLabel(value),
-}));
 
 // Fields whose errors clear together when any one date moves (the same logic as StartExchangeFlow).
 export const DATE_FIELDS: readonly FieldKey[] = ["joinBy", "giftDay", "drawTime"];
@@ -147,15 +148,33 @@ export function DatesFields({ form, set, errors, timeZone, minDay, showSummary, 
 
   return (
     <div className="flex flex-col gap-32">
-      <RadioGroup
-        legend={copy.budgetLegend}
-        name="budget"
-        options={BUDGET_OPTIONS}
-        value={form.budget}
-        onChange={(value) => set("budget", value, ["budget"])}
-        error={err("budget")}
-        disabled={disabled}
-      />
+      <div className="flex flex-col gap-8">
+        <SegmentedTabs
+          kind="choice"
+          legend={copy.budgetToggleLegend}
+          name="budgetToggle"
+          compact
+          options={[
+            { value: "on", label: copy.budgetToggleOn },
+            { value: "off", label: copy.budgetToggleOff },
+          ]}
+          value={form.budget === null ? "off" : "on"}
+          onChange={(value) => set("budget", value === "off" ? null : DEFAULT_BUDGET, ["budget"])}
+          disabled={disabled}
+        />
+        {form.budget === null ? (
+          <p className="text-body-sm-regular text-text-muted">{copy.noBudgetHelper}</p>
+        ) : (
+          <BudgetSlider
+            label={copy.budgetLegend}
+            name={INPUT_NAME.budget}
+            value={form.budget}
+            onChange={(value) => set("budget", value, ["budget"])}
+            error={err("budget")}
+            disabled={disabled}
+          />
+        )}
+      </div>
       <div className="flex flex-col gap-20">
         <div className="grid grid-cols-1 gap-20 md:grid-cols-2 md:items-start md:gap-16">
           {lockedDates && !joinByEditable ? (

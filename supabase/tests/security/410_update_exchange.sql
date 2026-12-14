@@ -17,15 +17,21 @@
 --   AC-14 A complete or cancelled exchange is refused (22023 hint='closed').
 --   Also proves: no direct UPDATE on public.exchanges (42501); E11 in the template constraint; the
 --   claim carries a 'changes' column for E11 rows; and no assignment row is touched.
+--   Added round 3 (reviewer R1-8, 2026-12-14): a max without a min, an inverted range (max < min)
+--   and a negative minimum are all refused; both no-budget (both-null) and an open-ended range
+--   (min set, max null) are accepted and stored as given. Also (R1-2, same round): a budget-only
+--   change where either side is no-budget (turned on or off), with nothing else different, queues
+--   no E11 and writes no details_changed event — the fix in 20261214024624_fix_e11_empty_details_
+--   suppression.sql, since render.ts's E11 case would otherwise have nothing to show.
 -- Self-contained: creates its own users inside the transaction (needs the migrations through
 -- update_exchange applied, not seed.sql). Everything rolls back. Names are prefixed "T410".
 -- Written BEFORE the update_exchange migration: until it is applied the first call to update_exchange
 -- fails and the run stops. That is the expected "red".
--- Pass: "ok 1".."ok 27", "1..27", no "not ok".
+-- Pass: "ok 1".."ok 38", "1..38", no "not ok".
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(27);
+select plan(38);
 
 -- Helpers live in pg_temp so nothing is left in `public` (it would break the allowlist test 030).
 create function pg_temp.try_as(who uuid, stmt text) returns text
@@ -164,8 +170,8 @@ do $exchanges$ begin
   -- Exchange A (org1 is organiser, taking part; gift day 20 days out)
   perform set_config('test.ex_a',
     pg_temp.val_as(current_setting('test.org1')::uuid,
-      format('public.create_exchange(%L, null, %L, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
-        'T410-ExchangeA', '10k_20k', 'at_join_by', '18:00', 'Africa/Lagos')),
+      format('public.create_exchange(%L, null, %s, %s, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
+        'T410-ExchangeA', 1000000, 2000000, 'at_join_by', '18:00', 'Africa/Lagos')),
     true);
   -- Member joins exchange A
   perform set_config('test.ex_a_token',
@@ -183,13 +189,13 @@ do $exchanges$ begin
      and user_id = current_setting('test.rmv')::uuid;
   -- Exchange B (org2 is organiser)
   perform pg_temp.val_as(current_setting('test.org2')::uuid,
-    format('public.create_exchange(%L, null, %L, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
-      'T410-ExchangeB', '10k_20k', 'at_join_by', '18:00', 'Africa/Lagos'));
+    format('public.create_exchange(%L, null, %s, %s, current_date + 10, %L, %L, current_date + 20, %L, true, false)',
+      'T410-ExchangeB', 1000000, 2000000, 'at_join_by', '18:00', 'Africa/Lagos'));
 end $exchanges$;
 
 -- Helper: call update_exchange as a given persona on exchange A with given overrides.
 -- Defaults: same as the current values (name, budget, dates, no note, no-op).
-create function pg_temp.upd(who uuid, p_name text, p_note text, p_budget text,
+create function pg_temp.upd(who uuid, p_name text, p_note text, p_budget_min text, p_budget_max text,
                             p_join_date date, p_mode text, p_time time, p_gift date,
                             p_tz text, p_notify boolean) returns text
 language plpgsql as $$
@@ -202,7 +208,7 @@ begin
   begin
     perform public.update_exchange(
       current_setting('test.ex_a')::uuid,
-      p_name, p_note, p_budget::public.exchange_budget_preset,
+      p_name, p_note, p_budget_min::integer, p_budget_max::integer,
       p_join_date, p_mode::public.exchange_draw_mode, p_time, p_gift,
       p_tz, p_notify
     );
@@ -223,37 +229,37 @@ end $dates$;
 
 -- 1. anon has no EXECUTE grant → 42501.
 select is(
-  pg_temp.try_as(null, format('select public.update_exchange(%L, %L, null, %L, current_date + 10, %L, %L, current_date + 20, %L, false)',
-    current_setting('test.ex_a'), 'T410-ExchangeA', '10k_20k', 'at_join_by', '18:00', 'Africa/Lagos')),
+  pg_temp.try_as(null, format('select public.update_exchange(%L, %L, null, %s, %s, current_date + 10, %L, %L, current_date + 20, %L, false)',
+    current_setting('test.ex_a'), 'T410-ExchangeA', 1000000, 2000000, 'at_join_by', '18:00', 'Africa/Lagos')),
   'err:42501', 'anon cannot call update_exchange (no grant → 42501)');
 
 -- 2. outsider (authenticated, not a member) → P0002.
 select is(
-  pg_temp.upd(current_setting('test.out')::uuid, 'T410-ExchangeA', null, '10k_20k',
+  pg_temp.upd(current_setting('test.out')::uuid, 'T410-ExchangeA', null, '1000000', '2000000',
     current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
   'err:P0002:', 'outsider cannot edit exchange A (P0002)');
 
 -- 3. member (not the organiser) → P0002.
 select is(
-  pg_temp.upd(current_setting('test.mem')::uuid, 'T410-ExchangeA', null, '10k_20k',
+  pg_temp.upd(current_setting('test.mem')::uuid, 'T410-ExchangeA', null, '1000000', '2000000',
     current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
   'err:P0002:', 'member cannot edit exchange A (P0002)');
 
 -- 4. removed member → P0002.
 select is(
-  pg_temp.upd(current_setting('test.rmv')::uuid, 'T410-ExchangeA', null, '10k_20k',
+  pg_temp.upd(current_setting('test.rmv')::uuid, 'T410-ExchangeA', null, '1000000', '2000000',
     current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
   'err:P0002:', 'removed member cannot edit exchange A (P0002)');
 
 -- 5. Organiser of a DIFFERENT exchange → P0002.
 select is(
-  pg_temp.upd(current_setting('test.org2')::uuid, 'T410-ExchangeA', null, '10k_20k',
+  pg_temp.upd(current_setting('test.org2')::uuid, 'T410-ExchangeA', null, '1000000', '2000000',
     current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
   'err:P0002:', 'organiser of a different exchange cannot edit exchange A (P0002)');
 
 -- 6. Organiser succeeds before the draw — edits name and note.
 select is(
-  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', 'A note', '10k_20k',
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', 'A note', '1000000', '2000000',
     current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
   'ok', 'organiser can edit exchange A before the draw');
 
@@ -264,23 +270,98 @@ select is(
 
 -- 8. Gift day before today is refused.
 select is(
-  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '10k_20k',
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '1000000', '2000000',
     current_date + 10, 'at_join_by', '18:00', current_date - 1, 'Africa/Lagos', false),
   'err:22023:event', 'gift day before today is refused (22023 hint=event)');
 
 -- 9. join-by not before gift day is refused.
 select is(
-  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '10k_20k',
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '1000000', '2000000',
     current_date + 20, 'at_join_by', '18:00', current_date + 10, 'Africa/Lagos', false),
   'err:22023:join_by', 'join-by not before gift day is refused (22023 hint=join_by)');
 
 -- 10. join-by moment in the past is refused.
 select is(
-  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '10k_20k',
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '1000000', '2000000',
     current_date - 1, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
   'err:22023:join_by', 'join-by moment in past is refused (22023 hint=join_by)');
 
--- 11. draw exchange A to test locked fields; set a blocked reason first so we can test it clears.
+-- 11. A max without a min is refused (22023 hint=budget).
+select is(
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, null, '2000000',
+    current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
+  'err:22023:budget', 'max without min is refused (22023 hint=budget)');
+
+-- 12. An inverted range (max < min) is refused.
+select is(
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '2000000', '1000000',
+    current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
+  'err:22023:budget', 'an inverted range (max < min) is refused (22023 hint=budget)');
+
+-- 13. A negative minimum is refused.
+select is(
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '-500000', '1000000',
+    current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
+  'err:22023:budget', 'a negative minimum is refused (22023 hint=budget)');
+
+-- 14. No budget (both null) is accepted.
+select is(
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, null, null,
+    current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
+  'ok', 'no budget (both null) is accepted');
+
+-- 15. The stored columns are both null after the no-budget update.
+select is(
+  (select (budget_min_kobo is null and budget_max_kobo is null)::text
+     from public.exchanges where id = current_setting('test.ex_a')::uuid),
+  'true', 'budget_min_kobo and budget_max_kobo are both null after a no-budget update');
+
+-- 16. An open-ended range (min set, max null) is accepted.
+select is(
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '1000000', null,
+    current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
+  'ok', 'an open-ended range (min set, max null) is accepted');
+
+-- 17. The stored columns reflect the open-ended range (min set, max null).
+select is(
+  (select (budget_min_kobo, budget_max_kobo)::text
+     from public.exchanges where id = current_setting('test.ex_a')::uuid),
+  '(1000000,)', 'budget_min_kobo is set and budget_max_kobo is null for an open-ended range');
+
+-- 18. R1-2: turning budget OFF (open-ended -> no budget), nothing else different, with notify=true,
+-- queues no E11 (nothing would render: the renderer drops a budget row when either side is no-budget).
+select is(
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, null, null,
+    current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', true),
+  'ok', 'turning budget off (notify=true, nothing else different) succeeds');
+
+-- 19. No E11 was queued for the member by the budget-off change.
+select ok(
+  not exists (
+    select 1 from private.email_outbox
+    where exchange_id = current_setting('test.ex_a')::uuid
+      and template = 'E11'
+  ),
+  'no E11 queued when the only change is budget turned off');
+
+-- 20. R1-2: turning budget ON (no budget -> a range), nothing else different, with notify=true,
+-- also queues no E11 for the same reason.
+select is(
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '1000000', '2000000',
+    current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', true),
+  'ok', 'turning budget on (notify=true, nothing else different) succeeds');
+
+-- 21. Still no E11 was queued, and no details_changed event was written, by either transition.
+select ok(
+  not exists (
+    select 1 from private.email_outbox where exchange_id = current_setting('test.ex_a')::uuid and template = 'E11'
+  ) and not exists (
+    select 1 from public.activity_events
+    where exchange_id = current_setting('test.ex_a')::uuid and kind = 'details_changed'
+  ),
+  'no E11 and no details_changed event from either budget on/off transition');
+
+-- draw exchange A to test locked fields; set a blocked reason first so we can test it clears.
 update public.exchanges
    set draw_blocked_reason = 'few'
  where id = current_setting('test.ex_a')::uuid;
@@ -307,48 +388,48 @@ do $asgn$ begin
     true);
 end $asgn$;
 
--- 12. After draw: name change refused (locked).
+-- 22. After draw: name change refused (locked).
 select is(
-  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-ChangedName', null, '10k_20k',
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-ChangedName', null, '1000000', '2000000',
     current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
   'err:22023:locked', 'name change after draw is refused (22023 hint=locked)');
 
--- 13. After draw: join-by change refused (locked).
+-- 23. After draw: join-by change refused (locked).
 select is(
-  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '10k_20k',
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '1000000', '2000000',
     current_date + 15, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
   'err:22023:locked', 'join-by date change after draw is refused (22023 hint=locked)');
 
--- 14. After draw: draw-mode change refused (locked).
+-- 24. After draw: draw-mode change refused (locked).
 select is(
-  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '10k_20k',
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '1000000', '2000000',
     current_date + 10, 'organiser_chooses', '18:00', current_date + 20, 'Africa/Lagos', false),
   'err:22023:locked', 'draw-mode change after draw is refused (22023 hint=locked)');
 
--- 15. After draw: budget change succeeds.
+-- 25. After draw: budget change succeeds.
 select is(
-  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '20k_50k',
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '2000000', '5000000',
     current_date + 10, 'at_join_by', '18:00', current_date + 20, 'Africa/Lagos', false),
   'ok', 'budget change after draw succeeds');
 
--- 16. After draw: gift day change succeeds, with notify=true (queues E11, activity event).
+-- 26. After draw: gift day change succeeds, with notify=true (queues E11, activity event).
 select is(
-  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '20k_50k',
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '2000000', '5000000',
     current_date + 10, 'at_join_by', '18:00', current_date + 25, 'Africa/Lagos', true),
   'ok', 'gift day change after draw succeeds');
 
--- 17. draw_blocked_reason was cleared by the gift-day edit (the update cleared it on a date change).
+-- 27. draw_blocked_reason was cleared by the gift-day edit (the update cleared it on a date change).
 select is(
   (select draw_blocked_reason from public.exchanges where id = current_setting('test.ex_a')::uuid),
   null, 'draw_blocked_reason cleared after a date edit');
 
--- 18. Assignment count is unchanged (update_exchange never touched assignments).
+-- 28. Assignment count is unchanged (update_exchange never touched assignments).
 select is(
   (select count(*)::text from private.assignments where exchange_id = current_setting('test.ex_a')::uuid),
   current_setting('test.asgn_before'),
   'no assignment row was added or removed by update_exchange');
 
--- 19. Activity event of kind details_changed was added for the member (not the organiser).
+-- 29. Activity event of kind details_changed was added for the member (not the organiser).
 select is(
   (select count(*)::int
      from public.activity_events
@@ -357,7 +438,7 @@ select is(
       and user_id = current_setting('test.mem')::uuid),
   1, 'details_changed activity event was written for the member');
 
--- 20. The activity event has no subject_user_id (pair secrecy: no giver/receiver in the event).
+-- 30. The activity event has no subject_user_id (pair secrecy: no giver/receiver in the event).
 select ok(
   not exists (
     select 1 from public.activity_events
@@ -367,7 +448,7 @@ select ok(
   ),
   'details_changed events have no subject_user_id');
 
--- 21. No activity event for the organiser.
+-- 31. No activity event for the organiser.
 select ok(
   not exists (
     select 1 from public.activity_events
@@ -377,7 +458,7 @@ select ok(
   ),
   'no details_changed event for the organiser');
 
--- 22. E11 email queued for the member.
+-- 32. E11 email queued for the member.
 select ok(
   exists (
     select 1 from private.email_outbox
@@ -388,7 +469,7 @@ select ok(
   ),
   'E11 was queued for the member');
 
--- 23. No E11 for the organiser.
+-- 33. No E11 for the organiser.
 select ok(
   not exists (
     select 1 from private.email_outbox
@@ -398,7 +479,7 @@ select ok(
   ),
   'no E11 was queued for the organiser');
 
--- 24. E11 payload has no giver, receiver, pair, assignment or second address.
+-- 34. E11 payload has no giver, receiver, pair, assignment or second address.
 -- (The only allowed keys are exchange_id and changes.)
 select ok(
   not exists (
@@ -411,14 +492,14 @@ select ok(
   ),
   'E11 payload contains only exchange_id and changes (no pair data)');
 
--- 25. No direct UPDATE on public.exchanges (plan §6 invariant 2).
+-- 35. No direct UPDATE on public.exchanges (plan §6 invariant 2).
 select is(
   pg_temp.try_as(current_setting('test.org1')::uuid,
     format('update public.exchanges set name = %L where id = %L',
       'hacked', current_setting('test.ex_a')::uuid)),
   'err:42501', 'no direct UPDATE on public.exchanges (42501)');
 
--- 26. E11 is in the template constraint (migration adds it).
+-- 36. E11 is in the template constraint (migration adds it).
 select ok(
   (select pg_get_constraintdef(c.oid) like '%''E11''%'
      from pg_constraint c
@@ -426,14 +507,14 @@ select ok(
       and c.conname = 'email_outbox_template_known'),
   'E11 is a known email template');
 
--- 27-28. complete and cancelled exchanges are refused.
+-- 37-38. complete and cancelled exchanges are refused.
 -- Mark exchange A complete, try to edit.
 do $comp$ begin
   update public.exchanges set completed_at = now() where id = current_setting('test.ex_a')::uuid;
 end $comp$;
 
 select is(
-  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '20k_50k',
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '2000000', '5000000',
     current_date + 10, 'at_join_by', '18:00', current_date + 25, 'Africa/Lagos', false),
   'err:22023:closed', 'complete exchange is refused (22023 hint=closed)');
 
@@ -445,7 +526,7 @@ do $cancel$ begin
 end $cancel$;
 
 select is(
-  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '20k_50k',
+  pg_temp.upd(current_setting('test.org1')::uuid, 'T410-NewName', null, '2000000', '5000000',
     current_date + 10, 'at_join_by', '18:00', current_date + 25, 'Africa/Lagos', false),
   'err:22023:closed', 'cancelled exchange is refused (22023 hint=closed)');
 

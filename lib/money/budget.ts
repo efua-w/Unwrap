@@ -1,43 +1,70 @@
 import { formatNaira } from "./naira";
 
-// The four budget presets (GCO-002, decided 2026-11-03 by Tobechukwu Olih; they override the ranges
-// in the designs). The database stores the key; the label is copy. Amounts are kobo, never floats.
-export const BUDGET_PRESETS = ["5k_10k", "10k_20k", "20k_50k", "50k_plus"] as const;
-export type BudgetPreset = (typeof BUDGET_PRESETS)[number];
+// Free-dragging budget range in kobo (owner decision 2026-12-14, reversing the fixed-presets decision
+// of 2026-11-03). A budget is one of three shapes:
+//   - no budget at all: the caller represents this as `null`, never as a BudgetRange value. When set,
+//     there is no mention of budget anywhere in the exchange for participants, not even the words
+//     "no budget" (owner decision) — callers must drop the clause entirely, never render a placeholder.
+//   - open-ended: { minKobo, maxKobo: null }, the slider's max handle dragged to the top of its track
+//     ("₦X and above").
+//   - a bounded range: { minKobo, maxKobo }, maxKobo >= minKobo >= 0.
+// A max can never exist without a min (enforced by the database too).
+export type BudgetRange = { minKobo: number; maxKobo: number | null };
 
-const RANGE_KOBO: Record<BudgetPreset, { min: number; max: number | null }> = {
-  "5k_10k": { min: 500_000, max: 1_000_000 },
-  "10k_20k": { min: 1_000_000, max: 2_000_000 },
-  "20k_50k": { min: 2_000_000, max: 5_000_000 },
-  "50k_plus": { min: 5_000_000, max: null },
-};
+// The slider's track bounds (owner decision 2026-12-14: floor is ₦1,000, not ₦0). Dragging the max
+// handle to BUDGET_SLIDER_MAX_KOBO means open-ended, not a hard ₦50,000 ceiling.
+export const BUDGET_SLIDER_MIN_KOBO = 100_000;
+export const BUDGET_SLIDER_MAX_KOBO = 5_000_000;
 
-export function isBudgetPreset(value: unknown): value is BudgetPreset {
-  return typeof value === "string" && (BUDGET_PRESETS as readonly string[]).includes(value);
+export function isValidBudgetRange(range: BudgetRange | null): boolean {
+  if (range === null) return true;
+  if (range.minKobo < 0) return false;
+  return range.maxKobo === null || range.maxKobo >= range.minKobo;
 }
 
-// "₦5,000 to ₦10,000", and "Above ₦50,000" for the top preset (owner decision 2026-11-09, item 1).
-export function budgetLabel(preset: BudgetPreset): string {
-  const { min, max } = RANGE_KOBO[preset];
-  return max === null ? `Above ${formatNaira(min)}` : `${formatNaira(min)} to ${formatNaira(max)}`;
+// "₦5,000 to ₦10,000", or "Above ₦50,000" when open-ended. Null when there is no budget — the caller
+// must drop the clause entirely, never render this as a placeholder string.
+export function budgetLabel(range: BudgetRange | null): string | null {
+  if (range === null) return null;
+  return range.maxKobo === null
+    ? `Above ${formatNaira(range.minKobo)}`
+    : `${formatNaira(range.minKobo)} to ${formatNaira(range.maxKobo)}`;
+}
+
+// The range as it follows "Within the" / "Over the" in the item sheet: "₦15,000 to ₦25,000", or
+// "₦50,000 and above" when open-ended (budgetLabel's "Above ₦50,000" does not read after "the").
+// Null when there is no budget.
+export function budgetRangePhrase(range: BudgetRange | null): string | null {
+  if (range === null) return null;
+  return range.maxKobo === null
+    ? `${formatNaira(range.minKobo)} and above`
+    : `${formatNaira(range.minKobo)} to ${formatNaira(range.maxKobo)}`;
 }
 
 export type BudgetFit = "within" | "over" | "under";
 
-// GC-015: where an item's price sits against the exchange's preset. WHY inclusive at both ends: "₦15,000 to ₦25,000"
-// includes both figures, so a ₦25,000 item is Within. The top preset has no ceiling, so nothing is Over it. Integer kobo
-// only, never floats. No price means no flag (null), per the story ("no price → no budget flag").
-export function budgetFit(preset: BudgetPreset, priceKobo: number | null): BudgetFit | null {
-  if (priceKobo === null) return null;
-  const { min, max } = RANGE_KOBO[preset];
-  if (priceKobo < min) return "under";
-  if (max !== null && priceKobo > max) return "over";
+// GC-015: where an item's price sits against the exchange's range. WHY inclusive at both ends:
+// "₦15,000 to ₦25,000" includes both figures, so a ₦25,000 item is Within. An open-ended range has no
+// ceiling, so nothing is Over it. No price, or no budget set, means no flag (null).
+export function budgetFit(range: BudgetRange | null, priceKobo: number | null): BudgetFit | null {
+  if (range === null || priceKobo === null) return null;
+  if (priceKobo < range.minKobo) return "under";
+  if (range.maxKobo !== null && priceKobo > range.maxKobo) return "over";
   return "within";
 }
 
-// The range as it follows "Within the" and "Over the" in the item sheet: "₦15,000 to ₦25,000", and "₦50,000 and above"
-// for the top preset (budgetLabel's "Above ₦50,000" does not read after "the"). Pending copy, see copy-pending.
-export function budgetRangePhrase(preset: BudgetPreset): string {
-  const { min, max } = RANGE_KOBO[preset];
-  return max === null ? `${formatNaira(min)} and above` : `${formatNaira(min)} to ${formatNaira(max)}`;
+// The exchange_ideas hard cap (owner decision 2026-12-14, option B): an item's price may not exceed
+// the exchange's budget maximum. WHY never on a personal wishlist: it isn't tied to any one exchange
+// and may be attached to several with different budgets — call this only for exchange_ideas items.
+// An open-ended or absent budget has nothing to cap against.
+export function isOverBudgetCap(range: BudgetRange | null, priceKobo: number): boolean {
+  if (range === null || range.maxKobo === null) return false;
+  return priceKobo > range.maxKobo;
+}
+
+// The compact dash format the over-budget error uses: "₦10,000–20,000" (board Org-List-itemoverbudget-d),
+// one ₦ and an en-dash, unlike budgetLabel/budgetRangePhrase's "₦10,000 to ₦20,000". Only ever called
+// where isOverBudgetCap is true, so maxKobo is always set — callers must not pass an open-ended range.
+export function budgetCapRange(range: { minKobo: number; maxKobo: number }): string {
+  return `${formatNaira(range.minKobo)}–${formatNaira(range.maxKobo).replace("₦", "")}`;
 }

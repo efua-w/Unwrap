@@ -31,6 +31,10 @@ function count(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
 }
 
+function kobo(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) ? value : null;
+}
+
 function parseNextStep(raw: unknown): DueRow["nextStep"] {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
@@ -65,7 +69,8 @@ export function parseDueRow(raw: unknown): { id: string; row: DueRow | null; cod
       otherName: str(r.other_name),
       inviteToken: str(r.invite_token),
       toTimezone: str(r.to_timezone) ?? "UTC",
-      budgetPreset: str(r.budget_preset),
+      budgetMinKobo: kobo(r.budget_min_kobo),
+      budgetMaxKobo: kobo(r.budget_max_kobo),
       joinByAt: str(r.join_by_at),
       giftDay: str(r.gift_day),
       note: str(r.note),
@@ -73,10 +78,9 @@ export function parseDueRow(raw: unknown): { id: string; row: DueRow | null; cod
       scheduleAt: str(r.draw_at),
       peopleCount: typeof r.people_count === "number" ? r.people_count : null,
       revealed: typeof r.revealed === "boolean" ? r.revealed : null,
-      // E11 only: array of {field, was, now} describing what changed (never a giver/receiver).
-      changes: Array.isArray(r.changes)
-        ? (r.changes as Array<{ field: string; was: string; now: string }>)
-        : null,
+      // E11 only: array of {field, was, now} describing what changed (never a giver/receiver). A "budget" entry's
+      // was/now is a {min, max} kobo object; every other field's is a raw string (DueRow["changes"] above).
+      changes: Array.isArray(r.changes) ? (r.changes as DueRow["changes"]) : null,
       // E19 and E16 only (slice 14): the reader's own "person changed" flag and the repair kind. Never who.
       personChanged: typeof r.person_changed === "boolean" ? r.person_changed : null,
       repairKind: str(r.repair_kind),

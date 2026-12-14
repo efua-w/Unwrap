@@ -69,8 +69,8 @@ language plpgsql as $$
 declare
   v uuid;
 begin
-  insert into public.exchanges (organiser_id, name, budget_preset, join_by_at, draw_mode, gift_day, organiser_tz, tint)
-  values (p_org, p_name, '10k_20k', now() - interval '20 days', 'organiser_chooses', current_date + 30, 'Africa/Lagos', 'clay')
+  insert into public.exchanges (organiser_id, name, budget_min_kobo, budget_max_kobo, join_by_at, draw_mode, gift_day, organiser_tz, tint)
+  values (p_org, p_name, 1000000, 2000000, now() - interval '20 days', 'organiser_chooses', current_date + 30, 'Africa/Lagos', 'clay')
   returning id into v;
   insert into public.exchange_members (exchange_id, user_id, taking_part, joined_at)
   values (v, p_org, false, now() - interval '300 days');
@@ -230,7 +230,7 @@ create temp table t450_cases (n serial, label text, who int, tpl text, want_k1 t
 grant all on t450_cases to public;
 grant all on sequence t450_cases_n_seq to public;
 insert into t450_cases (label, who, tpl, want_k1, want_k2) values
-  ('update_exchange', 6, $t$public.update_exchange(%1$L, 'T450 K', null, '10k_20k', current_date + 1, 'organiser_chooses', null, current_date + 40, 'Africa/Lagos', false)$t$, 'err:22023:closed', 'err:22023:closed'),
+  ('update_exchange', 6, $t$public.update_exchange(%1$L, 'T450 K', null, 1000000, 2000000, current_date + 1, 'organiser_chooses', null, current_date + 40, 'Africa/Lagos', false)$t$, 'err:22023:closed', 'err:22023:closed'),
   ('save_exclusions', 6, $t$public.save_exclusions(%1$L, '{}'::uuid[], '{}'::uuid[])$t$, 'err:22023:cancelled', 'err:22023:closed'),
   ('draw_names', 6, $t$(select count(*) from public.draw_names(%1$L))$t$, 'err:22023:cancelled', 'err:22023:closed'),
   -- WHY 42501: Invite by email is switched off (20261117213330, owner decision 2026-11-17); execute is revoked from signed-in

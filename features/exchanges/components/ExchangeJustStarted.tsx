@@ -55,6 +55,7 @@ type Props = {
 // -oideas, -ostarted, Org-People-default; owner Q14).
 export function ExchangeJustStarted({ exchange, inviteUrl, timeZone, waitingNames, readiness, organiserName, exclusions, blocked, handOverCandidates, neverDrawn }: Props) {
   const copy = EXCHANGE_COPY.detail;
+  const budget = budgetLabel(exchange.budget);
   // WHY others, not the count: "alone" is about people other than the viewer, who may only be organising.
   const others = exchange.people.filter((p) => !p.isMe);
   const alone = others.length === 0;
@@ -81,7 +82,9 @@ export function ExchangeJustStarted({ exchange, inviteUrl, timeZone, waitingName
         ? copy.onlyYou
         : EXCHANGE_COPY.list.rowPeople(peopleIn(exchange.takingPart, exchange.peopleCount));
   // WHY not while blocked: the card above is what needs the organiser, and a nudge before a draw that cannot run helps no one.
-  const showReadiness = summary !== null && summary.missing.length > 0 && blocked === null && !neverDrawn;
+  // WHY not without a budget (owner decision 2026-12-14): this card exists only to offer the Nudge action, which is
+  // removed for a no-budget exchange, so no dedicated readiness/Nudge card shows at all.
+  const showReadiness = summary !== null && summary.missing.length > 0 && blocked === null && !neverDrawn && budget !== null;
   // GCO-011 the Draw names now… row (board Exchange-Detail-obefore): while people can still be managed, which is exactly
   // when names can still be drawn (open or joining closed). WHY the sub: the board's line for an automatic draw, the
   // "Needs 3 people" line below three (Org-Draw-few, -fewtwo), and a pending line for "When I choose".
@@ -114,8 +117,8 @@ export function ExchangeJustStarted({ exchange, inviteUrl, timeZone, waitingName
       <ExchangeDetailHeader name={exchange.name} tint={exchange.tint}>
         <p className="text-body-base-regular text-text-default">{headerLine}</p>
         <p className="text-body-sm-regular text-text-muted">
-          Created by you on <LocalDateTime value={exchange.createdAt} timeZone={timeZone} /> ·{" "}
-          {copy.spends(budgetLabel(exchange.budget))}
+          Created by you on <LocalDateTime value={exchange.createdAt} timeZone={timeZone} />
+          {budget !== null ? <> · {copy.spends(budget)}</> : null}
         </p>
       </ExchangeDetailHeader>
 

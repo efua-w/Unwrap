@@ -34,7 +34,7 @@ for (const { name: width, viewport } of VIEWPORTS) {
         const { adminClient } = await import("./fixtures/auth");
         const probe = await adminClient().rpc("update_exchange", {
           p_exchange: "00000000-0000-4000-8000-000000000000",
-          p_name: "x", p_note: "", p_budget: "5k_10k",
+          p_name: "x", p_note: "", p_budget_min_kobo: 500_000, p_budget_max_kobo: 1_000_000,
           p_join_by_date: "2099-01-01", p_draw_mode: "organiser_chooses",
           p_draw_time: "18:00", p_gift_day: "2099-01-02", p_time_zone: "Africa/Lagos",
           p_notify: false,
