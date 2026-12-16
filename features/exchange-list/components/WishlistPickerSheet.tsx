@@ -30,6 +30,8 @@ type Props = {
   note?: string;
   /** The attach failed and nothing changed: the page shows the retry line. */
   onFailed: (id: string, name: string) => void;
+  /** WHY budget-hint-picker-detail: used to fetch the exchange budget and show per-list over-budget counts. */
+  exchangeId: string;
 };
 
 type Phase = { kind: "loading" } | { kind: "error" } | { kind: "ready"; wishlists: OwnerWishlistSummary[] };
@@ -38,7 +40,7 @@ type Phase = { kind: "loading" } | { kind: "error" } | { kind: "ready"; wishlist
 // Org-List-picker, -pickercurrent, -pickerloading, -attaching. WHY the lists are read when it opens: a
 // list deleted in another tab is then not offered, and a deletion that lands while the sheet is open is
 // caught by the attach itself ("gone"). The parent remounts this (a new `key`) for each opening.
-export function WishlistPickerSheet({ open, onClose, timeZone, currentId, onUse, onFailed, note: sheetNote }: Props) {
+export function WishlistPickerSheet({ open, onClose, timeZone, currentId, onUse, onFailed, note: sheetNote, exchangeId }: Props) {
   const { online } = useNetworkStatus();
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [value, setValue] = useState("");
@@ -62,7 +64,7 @@ export function WishlistPickerSheet({ open, onClose, timeZone, currentId, onUse,
 
   async function read(): Promise<OwnerWishlistSummary[] | null> {
     try {
-      const result = await listPickerWishlists();
+      const result = await listPickerWishlists(exchangeId);
       return apply(result.ok ? result.wishlists : null);
     } catch {
       return apply(null);
@@ -73,7 +75,7 @@ export function WishlistPickerSheet({ open, onClose, timeZone, currentId, onUse,
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    listPickerWishlists()
+    listPickerWishlists(exchangeId)
       .then((result) => {
         if (!cancelled) apply(result.ok ? result.wishlists : null);
       })
@@ -121,11 +123,13 @@ export function WishlistPickerSheet({ open, onClose, timeZone, currentId, onUse,
   const now = new Date();
   const options: RadioOption<string>[] =
     phase.kind === "ready"
-      ? phase.wishlists.map((w) => ({
-          value: w.id,
-          label: w.name,
-          hint: `${itemCountLabel(w.itemCount)} · updated ${formatUpdated(new Date(w.updatedAt), now, timeZone)}`,
-        }))
+      ? phase.wishlists.map((w) => {
+          const base = `${itemCountLabel(w.itemCount)} · updated ${formatUpdated(new Date(w.updatedAt), now, timeZone)}`;
+          // WHY budget-hint-picker-detail: append over-budget count quietly; no icon or warning style (design board Joining-Attach-pickerbudget).
+          const over = w.overBudgetCount ?? 0;
+          const hint = over > 0 ? `${base} · ${over} ${over === 1 ? "item" : "items"} over budget` : base;
+          return { value: w.id, label: w.name, hint };
+        })
       : [];
 
   return (

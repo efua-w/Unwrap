@@ -606,6 +606,7 @@ export function YourListPage({
         onFailed={(id, name) =>
           setFailed(attachedList && !toJoined ? { kind: "switch", name, old: attachedList.name } : { kind: "attach", id, name })
         }
+        exchangeId={exchange.id}
       />
       <ItemSheet
         key={`item-${sessions.item}`}

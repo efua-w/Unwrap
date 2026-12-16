@@ -18,5 +18,5 @@ export function parseMyExchangeList(raw: unknown): MyExchangeList | null {
   if (wishlistId !== null && !(typeof wishlistId === "string" && UUID.test(wishlistId))) return null;
   if (name !== null && typeof name !== "string") return null;
   if (typeof itemCount !== "number" || !Number.isInteger(itemCount) || itemCount < 0) return null;
-  return { source: source as ListSource, wishlistId, name, itemCount };
+  return { source: source as ListSource, wishlistId, name, itemCount, overBudgetCount: 0 };
 }

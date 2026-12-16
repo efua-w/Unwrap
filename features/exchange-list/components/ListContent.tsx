@@ -29,7 +29,8 @@ export async function ListContent({
     loaded = exchange
       ? {
           exchange,
-          myList: await getMyExchangeList(id),
+          // WHY budget-hint-picker-detail: pass budget so getMyExchangeList can count over-budget items for the subline.
+          myList: await getMyExchangeList(id, exchange.budget),
           ideas: await getMyIdeas(id, viewerId),
           lists: await getMyPersonalLists(),
         }

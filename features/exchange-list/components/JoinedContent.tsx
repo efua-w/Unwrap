@@ -23,7 +23,8 @@ export async function JoinedContent({ id, viewerId }: { id: string; viewerId: st
   let loaded;
   try {
     const exchange = await getExchangeForList(id, viewerId);
-    loaded = exchange ? { exchange, myList: await getMyExchangeList(id) } : null;
+    // WHY budget-hint-picker-detail: pass budget so getMyExchangeList can count over-budget items.
+    loaded = exchange ? { exchange, myList: await getMyExchangeList(id, exchange.budget) } : null;
   } catch {
     return (
       <InviteFrame close={close}>

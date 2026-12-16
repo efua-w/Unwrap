@@ -12,6 +12,8 @@ export type OwnerWishlistSummary = {
   visibility: WishlistVisibility;
   itemCount: number;
   updatedAt: string;
+  /** WHY budget-hint-picker-detail: count of items whose price exceeds the exchange budget max. 0 when no budget or no max. */
+  overBudgetCount?: number;
 };
 
 export type OwnerWishlist = {

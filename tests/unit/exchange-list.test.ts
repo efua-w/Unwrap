@@ -4,6 +4,7 @@ import {
   attachFailed,
   budgetGuide,
   currentRow,
+  drawnListSubline,
   ideaCountLabel,
   ideasHeading,
   listGone,
@@ -11,6 +12,7 @@ import {
   priceOverBudget,
   removedToast,
   sourceSubline,
+  yourListSubline,
 } from "../../features/exchange-list/copy.ts";
 import { HOW_COPY, JOINED_COPY, howWeTellYou, isEarlyJoiner, joinedLine, joinedSteps, listStatus } from "../../features/exchange-list/joined.ts";
 import { parseMyExchangeList } from "../../features/exchange-list/parse.ts";
@@ -22,12 +24,13 @@ describe("parseMyExchangeList (GC-010, GC-011)", () => {
   const ok = { source: "wishlist", wishlist_id: ID, name: "My Christmas wishlist", item_count: 6 };
 
   it("reads each source", () => {
-    expect(parseMyExchangeList(ok)).toEqual({ source: "wishlist", wishlistId: ID, name: "My Christmas wishlist", itemCount: 6 });
+    expect(parseMyExchangeList(ok)).toEqual({ source: "wishlist", wishlistId: ID, name: "My Christmas wishlist", itemCount: 6, overBudgetCount: 0 });
     expect(parseMyExchangeList({ source: "none", wishlist_id: null, name: null, item_count: 0 })).toEqual({
       source: "none",
       wishlistId: null,
       name: null,
       itemCount: 0,
+      overBudgetCount: 0,
     });
     expect(parseMyExchangeList({ ...ok, source: "ideas", name: null, item_count: 2 })?.source).toBe("ideas");
     expect(parseMyExchangeList({ ...ok, source: "kept" })?.source).toBe("kept");
@@ -177,12 +180,12 @@ describe("You're in (GC-011)", () => {
 
   it("makes no reminder or email promise on its own: only the settings-aware lines do (slice 12)", () => {
     const steps = joinedSteps(exchange, "Africa/Lagos");
-    const missing = listStatus({ source: "none", wishlistId: null, name: null, itemCount: 0 }, "Fri 27 Nov");
+    const missing = listStatus({ source: "none", wishlistId: null, name: null, itemCount: 0, overBudgetCount: 0 }, "Fri 27 Nov");
     expect(JSON.stringify([steps, JOINED_COPY, missing])).not.toMatch(/email|remind|share/i);
   });
 
   it("the skipped list row adds the email sentence only when the join-by reminder is on (GC-011)", () => {
-    const none = { source: "none", wishlistId: null, name: null, itemCount: 0 } as const;
+    const none = { source: "none", wishlistId: null, name: null, itemCount: 0, overBudgetCount: 0 } as const;
     expect(listStatus(none, "Fri 27 Nov", true).sub).toBe("Add one before Fri 27 Nov. We'll email you the day before.");
     expect(listStatus(none, "Fri 27 Nov", false).sub).toBe("Add one before Fri 27 Nov.");
   });
@@ -245,27 +248,92 @@ describe("You're in (GC-011)", () => {
     });
   });
 
+  it("appends over-budget count to the below line for a wishlist source", () => {
+    const base = { source: "wishlist" as const, wishlistId: ID, name: "My Christmas wishlist", itemCount: 6 };
+    expect(listStatus({ ...base, overBudgetCount: 0 }, "Fri 27 Nov").below).toBe("6 items. You can change it until names are drawn.");
+    expect(listStatus({ ...base, overBudgetCount: 1 }, "Fri 27 Nov").below).toBe("6 items, 1 over budget. You can change it until names are drawn.");
+    expect(listStatus({ ...base, overBudgetCount: 2 }, "Fri 27 Nov").below).toBe("6 items, 2 over budget. You can change it until names are drawn.");
+  });
+
   it("describes the list status by source", () => {
-    expect(listStatus({ source: "wishlist", wishlistId: ID, name: "My Christmas wishlist", itemCount: 6 }, "Fri 27 Nov")).toEqual({
+    expect(listStatus({ source: "wishlist", wishlistId: ID, name: "My Christmas wishlist", itemCount: 6, overBudgetCount: 0 }, "Fri 27 Nov")).toEqual({
       missing: false,
       title: "My Christmas wishlist",
       sub: "From 'My Christmas wishlist'. Changes when you edit that list.",
       below: "6 items. You can change it until names are drawn.",
     });
-    expect(listStatus({ source: "ideas", wishlistId: ID, name: null, itemCount: 2 }, "Fri 27 Nov")).toEqual({
+    expect(listStatus({ source: "ideas", wishlistId: ID, name: null, itemCount: 2, overBudgetCount: 0 }, "Fri 27 Nov")).toEqual({
       missing: false,
       title: "2 ideas",
       sub: "Only for this exchange.",
       below: "You can change it until names are drawn.",
     });
-    expect(listStatus({ source: "kept", wishlistId: ID, name: "Old", itemCount: 3 }, "Fri 27 Nov").below).toBe(
+    expect(listStatus({ source: "kept", wishlistId: ID, name: "Old", itemCount: 3, overBudgetCount: 0 }, "Fri 27 Nov").below).toBe(
       "3 items. Your giver will see them after the draw.",
     );
-    expect(listStatus({ source: "none", wishlistId: null, name: null, itemCount: 0 }, "Fri 27 Nov")).toEqual({
+    expect(listStatus({ source: "none", wishlistId: null, name: null, itemCount: 0, overBudgetCount: 0 }, "Fri 27 Nov")).toEqual({
       missing: true,
       title: "No list yet",
       sub: "Add one before Fri 27 Nov.",
       below: null,
+    });
+  });
+});
+
+describe("over-budget copy (budget-hint-picker-detail)", () => {
+  const wishlistBase = { source: "wishlist" as const, name: "My Christmas wishlist", itemCount: 6 };
+
+  describe("yourListSubline — wishlist source", () => {
+    it("omits the clause when 0 items are over budget", () => {
+      expect(yourListSubline({ ...wishlistBase, overBudgetCount: 0 }, "participant")).toBe(
+        "From 'My Christmas wishlist'. 6 items. You can change it until the draw.",
+      );
+    });
+    it("appends singular count when 1 item is over budget", () => {
+      expect(yourListSubline({ ...wishlistBase, overBudgetCount: 1 }, "participant")).toBe(
+        "From 'My Christmas wishlist'. 6 items, 1 over budget. You can change it until the draw.",
+      );
+    });
+    it("appends plural count when 2 items are over budget", () => {
+      expect(yourListSubline({ ...wishlistBase, overBudgetCount: 2 }, "participant")).toBe(
+        "From 'My Christmas wishlist'. 6 items, 2 over budget. You can change it until the draw.",
+      );
+    });
+  });
+
+  describe("drawnListSubline — wishlist source", () => {
+    it("omits the clause when 0 items are over budget", () => {
+      expect(drawnListSubline({ ...wishlistBase, overBudgetCount: 0 })).toBe(
+        "From 'My Christmas wishlist'. 6 items. Only your giver can see them.",
+      );
+    });
+    it("appends singular count when 1 item is over budget", () => {
+      expect(drawnListSubline({ ...wishlistBase, overBudgetCount: 1 })).toBe(
+        "From 'My Christmas wishlist'. 6 items, 1 over budget. Only your giver can see them.",
+      );
+    });
+    it("appends plural count when 2 items are over budget", () => {
+      expect(drawnListSubline({ ...wishlistBase, overBudgetCount: 2 })).toBe(
+        "From 'My Christmas wishlist'. 6 items, 2 over budget. Only your giver can see them.",
+      );
+    });
+  });
+
+  describe("picker hint — overBudgetCount on OwnerWishlistSummary", () => {
+    // Pure string logic mirrors WishlistPickerSheet's option-building (lines 129–130).
+    function pickerHint(base: string, overBudgetCount: number | undefined): string {
+      const over = overBudgetCount ?? 0;
+      return over > 0 ? `${base} · ${over} ${over === 1 ? "item" : "items"} over budget` : base;
+    }
+    const base = "6 items · updated Sat 31 Oct";
+    it("returns the base hint when 0 items are over budget", () => {
+      expect(pickerHint(base, 0)).toBe(base);
+    });
+    it("appends singular when 1 item is over budget", () => {
+      expect(pickerHint(base, 1)).toBe(`${base} · 1 item over budget`);
+    });
+    it("appends plural when 2 items are over budget", () => {
+      expect(pickerHint(base, 2)).toBe(`${base} · 2 items over budget`);
     });
   });
 });
