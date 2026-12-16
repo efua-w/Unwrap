@@ -14,8 +14,8 @@ const TOKEN_TIMEOUT_MS = 20_000;
 
 export type TurnstileResult =
   | { ok: true; token: string }
-  // WHY two reasons (option 2): distinguishes a Cloudflare error from a local timeout so callers
-  // can show a more accurate message and future monitoring can tell them apart.
+  // WHY two reasons (item 29): distinguishes a Cloudflare error from a local timeout so future
+  // monitoring can tell them apart. All current callers map both to the same user-facing notice.
   | { ok: false; reason: "captcha-error" | "timeout" };
 
 export type TurnstileHandle = { getToken: () => Promise<TurnstileResult> };
@@ -42,12 +42,16 @@ export const Turnstile = forwardRef<TurnstileHandle, { onReadyChange?: (ready: b
           const api = widget.current;
           if (!api) return Promise.resolve<TurnstileResult>({ ok: false, reason: "captcha-error" });
 
-          // WHY (option 4): consume the cached token from the initial auto-solve on the first call.
-          // Subsequent calls find no cache and reset the widget to get a fresh token.
+          // WHY (item 29 / option 4): consume the cached token from the initial auto-solve on the
+          // first call. If the token expired while the page was backgrounded (mobile app-switch)
+          // clear the cache and fall through to reset so we get a fresh one, not a stale token.
           const cached = cachedToken.current;
           if (cached) {
+            if (!api.isExpired()) {
+              cachedToken.current = null;
+              return Promise.resolve<TurnstileResult>({ ok: true, token: cached });
+            }
             cachedToken.current = null;
-            return Promise.resolve<TurnstileResult>({ ok: true, token: cached });
           }
 
           return new Promise<TurnstileResult>((resolve) => {
