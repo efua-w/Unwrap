@@ -62,6 +62,12 @@ export function isOverBudgetCap(range: BudgetRange | null, priceKobo: number): b
   return priceKobo > range.maxKobo;
 }
 
+/** Count items whose price exceeds the budget max. 0 when budget is null, open-ended, or no items over. */
+export function countOverBudget(budget: BudgetRange | null, prices: (number | null)[]): number {
+  if (!budget || budget.maxKobo === null) return 0;
+  return prices.filter((p) => budgetFit(budget, p) === "over").length;
+}
+
 // The compact dash format the over-budget error uses: "₦10,000–20,000" (board Org-List-itemoverbudget-d),
 // one ₦ and an en-dash, unlike budgetLabel/budgetRangePhrase's "₦10,000 to ₦20,000". Only ever called
 // where isOverBudgetCap is true, so maxKobo is always set — callers must not pass an open-ended range.

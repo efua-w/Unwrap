@@ -46,7 +46,13 @@ export type PersonLine = { name: string; isOrganiser: boolean; isMe: boolean };
 
 // The viewer's own list in this exchange, as the exchange page shows it (GC-013, GCO-004 S49). The
 // function answers about the caller only.
-export type OwnListSummary = { source: "none" | "wishlist" | "ideas" | "kept"; name: string | null; itemCount: number };
+export type OwnListSummary = {
+  source: "none" | "wishlist" | "ideas" | "kept";
+  name: string | null;
+  itemCount: number;
+  /** WHY budget-hint-picker-detail: items whose price exceeds the exchange's budget max. 0 when no budget, no max, or source ≠ wishlist. */
+  overBudgetCount: number;
+};
 
 // The organiser's view of one exchange (GC-013 just started). WHY no token here: the invite token
 // travels beside it, to the organiser's invite section only (GCO-004).

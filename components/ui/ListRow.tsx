@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Chip } from "./Chip";
 import { cx } from "./cx";
 
 type Target =
@@ -28,13 +29,15 @@ type Props = Target & {
   rowId?: string;
   /** Regular instead of semibold title: a row already seen (board UwListItem kind "activity", read). */
   quiet?: boolean;
+  /** A chip rendered below the row body, outside the clickable target. Used for status labels such as over-budget count. */
+  underTag?: string;
 };
 
 // Plan §4 "ListRow": the whole row is one target (a link, or a button that opens a sheet), and a
 // trailing action is a separate sibling target (CLAUDE.md: a button can't contain a button).
 // `external` opens a shop link in a new tab. WHY nofollow ugc: the link is whatever a stranger typed
 // (GC-023), so it must not pass on trust or leak the shared page's address.
-export function ListRow({ title, leading, sub, note, meta, trailing, action, divider = false, rowId, quiet = false, ...target }: Props) {
+export function ListRow({ title, leading, sub, note, meta, trailing, action, divider = false, rowId, quiet = false, underTag, ...target }: Props) {
   const body = (
     <>
       {leading}
@@ -50,24 +53,29 @@ export function ListRow({ title, leading, sub, note, meta, trailing, action, div
   const targetClass =
     "flex min-h-row min-w-0 flex-1 items-center gap-12 rounded-lg py-12 text-left focus-ring disabled:cursor-not-allowed";
 
+  const rowTarget = target.href !== undefined && target.external ? (
+    <a href={target.href} target="_blank" rel="noopener noreferrer nofollow ugc" className={targetClass}>
+      {body}
+    </a>
+  ) : target.href !== undefined ? (
+    <Link href={target.href} className={targetClass}>
+      {body}
+    </Link>
+  ) : target.onClick === undefined ? (
+    <div className="flex min-h-row min-w-0 flex-1 items-center gap-12 py-12">{body}</div>
+  ) : (
+    <button type="button" onClick={target.onClick} disabled={target.disabled} className={targetClass}>
+      {body}
+    </button>
+  );
+
   return (
-    <li data-row-id={rowId} className={cx("flex items-center gap-12", divider && "border-t-1 border-border-subtle")}>
-      {target.href !== undefined && target.external ? (
-        <a href={target.href} target="_blank" rel="noopener noreferrer nofollow ugc" className={targetClass}>
-          {body}
-        </a>
-      ) : target.href !== undefined ? (
-        <Link href={target.href} className={targetClass}>
-          {body}
-        </Link>
-      ) : target.onClick === undefined ? (
-        <div className="flex min-h-row min-w-0 flex-1 items-center gap-12 py-12">{body}</div>
-      ) : (
-        <button type="button" onClick={target.onClick} disabled={target.disabled} className={targetClass}>
-          {body}
-        </button>
-      )}
-      {action ? <span className="flex shrink-0 items-center gap-12">{action}</span> : null}
+    <li data-row-id={rowId} className={cx("flex flex-col", divider && "border-t-1 border-border-subtle")}>
+      <div className="flex items-center gap-12">
+        {rowTarget}
+        {action ? <span className="flex shrink-0 items-center gap-12">{action}</span> : null}
+      </div>
+      {underTag ? <Chip variant="urgent" className="mt-4 mb-12 self-start">{underTag}</Chip> : null}
     </li>
   );
 }

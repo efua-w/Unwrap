@@ -18,6 +18,8 @@ export type MyExchangeList = {
   /** The personal list's name, or the name it had when deleted. Never the ideas list's internal name. */
   name: string | null;
   itemCount: number;
+  /** WHY budget-hint-picker-detail: items whose price exceeds the exchange's budget max. 0 when no budget, no max, or source ≠ wishlist. Present after parseMyExchangeList. */
+  overBudgetCount: number;
 };
 
 // The exchange as the attach and You're in pages need it. Members only; no token, no other people.

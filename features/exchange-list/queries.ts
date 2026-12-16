@@ -3,6 +3,7 @@ import { budgetFromView, fromView } from "@/features/exchanges/queries";
 import { listMyWishlists } from "@/features/wishlists/queries";
 import { createClient } from "@/lib/supabase/server";
 import type { BudgetRange } from "@/lib/money/budget";
+import { countOverBudget } from "@/lib/money/budget";
 import { isUuid } from "@/lib/validation/wishlist";
 import { parseMyExchangeList } from "./parse";
 import type { ExchangeListContext, MyExchangeList, MyIdeas, OwnerWishlistSummary } from "./types";
@@ -75,11 +76,21 @@ export async function getExchangeForList(
 }
 
 // The caller's own list in this exchange (GC-010). Null only when the answer is unreadable.
-export async function getMyExchangeList(id: string): Promise<MyExchangeList | null> {
+// WHY budget-hint-picker-detail: when budget has a maxKobo, fetch the attached wishlist's item prices and
+// compute how many exceed the cap. The count goes into the exchange detail "Your part" subline and the
+// You're in page. Only computed for source="wishlist" with a hard max (open-ended = nothing is over).
+export async function getMyExchangeList(id: string, budget: BudgetRange | null = null): Promise<MyExchangeList | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_my_exchange_list", { p_exchange: id });
   if (error) throw new Error("Could not read your list.");
-  return parseMyExchangeList(data);
+  const parsed = parseMyExchangeList(data);
+  if (!parsed) return parsed;
+  if (parsed.source === "wishlist" && parsed.wishlistId && budget?.maxKobo !== null && budget?.maxKobo !== undefined) {
+    // WHY: a failed read leaves the count at 0, hiding the hint rather than breaking the page — acceptable for a quiet informational badge.
+    const { data: items } = await supabase.from("wishlist_items").select("price_kobo").eq("wishlist_id", parsed.wishlistId);
+    parsed.overBudgetCount = countOverBudget(budget, (items ?? []).map((i) => i.price_kobo));
+  }
+  return parsed;
 }
 
 // The caller's ideas for this exchange, attached or kept hidden behind a wishlist (GC-010). WHY the
@@ -138,6 +149,30 @@ export async function getExchangeBudget(id: string): Promise<BudgetRange | null>
 // The person's own personal lists, for the picker and the current row. Ideas lists never appear.
 export async function getMyPersonalLists(): Promise<OwnerWishlistSummary[]> {
   return listMyWishlists();
+}
+
+// WHY budget-hint-picker-detail: the picker shows how many items in each list exceed the exchange budget.
+// One extra query fetches prices for all personal lists in one go (avoids N+1). No-op when no hard max.
+export async function getMyPersonalListsWithBudget(budget: BudgetRange | null): Promise<OwnerWishlistSummary[]> {
+  const lists = await listMyWishlists();
+  if (!budget || budget.maxKobo === null || lists.length === 0) {
+    return lists.map((l) => ({ ...l, overBudgetCount: 0 }));
+  }
+  const supabase = await createClient();
+  const listIds = lists.map((l) => l.id);
+  const { data: items } = await supabase
+    .from("wishlist_items")
+    .select("wishlist_id, price_kobo")
+    .in("wishlist_id", listIds);
+  // WHY: a failed read leaves the count at 0, hiding the hint rather than breaking the page — acceptable for a quiet informational badge.
+  const pricesByList = new Map<string, (number | null)[]>();
+  for (const listId of listIds) pricesByList.set(listId, []);
+  if (items) {
+    for (const item of items) {
+      pricesByList.get(item.wishlist_id)?.push(item.price_kobo);
+    }
+  }
+  return lists.map((l) => ({ ...l, overBudgetCount: countOverBudget(budget, pricesByList.get(l.id) ?? []) }));
 }
 
 // R1-3 (reviewer round 1, 2026-12-14): the price cap must be checked against the exchange the

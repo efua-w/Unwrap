@@ -10,7 +10,7 @@ import { zoneShortName } from "@/lib/dates/format";
 import { readViewerTimeZone } from "@/lib/dates/viewer-time-zone";
 import { getNotificationSettings } from "@/features/account/queries";
 import { HOW_COPY, JOINED_COPY, howWeTellYou, isEarlyJoiner, joinedLine, joinedSteps, listStatus } from "../joined";
-import { LIST_COPY } from "../copy";
+import { LIST_COPY, overBudgetTag } from "../copy";
 import { getExchangeForList, getMyExchangeList } from "../queries";
 import { InviteFrame } from "@/features/joining/components/InviteFrame";
 
@@ -23,7 +23,8 @@ export async function JoinedContent({ id, viewerId }: { id: string; viewerId: st
   let loaded;
   try {
     const exchange = await getExchangeForList(id, viewerId);
-    loaded = exchange ? { exchange, myList: await getMyExchangeList(id) } : null;
+    // WHY budget-hint-picker-detail: pass budget so getMyExchangeList can count over-budget items.
+    loaded = exchange ? { exchange, myList: await getMyExchangeList(id, exchange.budget) } : null;
   } catch {
     return (
       <InviteFrame close={close}>
@@ -91,7 +92,12 @@ export async function JoinedContent({ id, viewerId }: { id: string; viewerId: st
           {status.missing ? (
             <ListRow title={status.title} sub={status.sub} />
           ) : (
-            <ListRow title={status.title} sub={status.sub} href={`${exchangePath}/list`} />
+            <ListRow
+              title={status.title}
+              sub={status.sub}
+              href={`${exchangePath}/list`}
+              underTag={overBudgetTag(myList.overBudgetCount)}
+            />
           )}
         </ul>
         {status.below ? <p className="text-body-sm-regular text-text-muted">{status.below}</p> : null}

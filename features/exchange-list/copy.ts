@@ -152,6 +152,13 @@ export function currentRow(
   return null;
 }
 
+// WHY budget-hint-picker-detail round 3: the over-budget count moved from the sub text to an underTag
+// chip on the ListRow. These functions now return clean text; callers pass overBudgetTag() as underTag.
+export function overBudgetTag(count: number | undefined): string | undefined {
+  if (!count || count <= 0) return undefined;
+  return count === 1 ? "1 item over budget" : `${count} items over budget`;
+}
+
 // The subline of "Your list for this exchange" on the exchange page (boards Exchange-Detail-before,
 // -nolist, -oattached, -oideas, -ostarted). Names in single quotes (owner Q9). WHY a kept list says only
 // its source line: it can't change, so "You can change it" would be untrue.

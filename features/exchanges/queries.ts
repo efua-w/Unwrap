@@ -3,7 +3,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/validation/wishlist";
 import { parseMyExchangeList } from "@/features/exchange-list/parse";
-import { isValidBudgetRange, type BudgetRange } from "@/lib/money/budget";
+import { countOverBudget, isValidBudgetRange, type BudgetRange } from "@/lib/money/budget";
 import { activeReopen, effectiveJoinBy } from "./join-by";
 import { parseRepairStatus } from "./repair";
 import type { CancelledExchangeView, ExchangeForEdit, ExchangeListItem, HandOverCandidate, MemberExchange, OrganiserExchange, OrganiserRepairStatus, OwnListSummary, PersonLine } from "./types";
@@ -146,7 +146,8 @@ export async function getOrganiserExchange(
   const lines = toPersonLines(people.data);
   const takingPart = people.data.find((p) => p.is_me)?.taking_part ?? false;
   // WHY only when taking part: just-organising has no list row (GCO-004 S49).
-  const myList = takingPart ? await readOwnList(id) : null;
+  // WHY budget-hint-picker-detail: pass budget so readOwnList can count over-budget items.
+  const myList = takingPart ? await readOwnList(id, row.budget) : null;
 
   return {
     inviteToken,
@@ -192,13 +193,24 @@ export async function getExchangePeople(id: string): Promise<PersonLine[]> {
 }
 
 // The viewer's own list. WHY the strict parser: the answer is list status and nothing else.
-export async function readOwnList(id: string): Promise<OwnListSummary> {
+// WHY budget-hint-picker-detail: when budget has a maxKobo, fetch the attached wishlist's item prices and
+// compute how many exceed the cap so the exchange detail "Your part" subline can show the count.
+export async function readOwnList(id: string, budget: BudgetRange | null = null): Promise<OwnListSummary> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_my_exchange_list", { p_exchange: id });
   if (error) throw new Error("Could not read your list.");
   const parsed = parseMyExchangeList(data);
   if (!parsed) throw new Error("Could not read your list.");
-  return { source: parsed.source, name: parsed.name, itemCount: parsed.itemCount };
+  let overBudgetCount = 0;
+  if (parsed.source === "wishlist" && parsed.wishlistId && budget?.maxKobo !== null && budget?.maxKobo !== undefined) {
+    // WHY: a failed read leaves the count at 0, hiding the hint rather than breaking the page — acceptable for a quiet informational badge.
+    const { data: items } = await supabase
+      .from("wishlist_items")
+      .select("price_kobo")
+      .eq("wishlist_id", parsed.wishlistId);
+    overBudgetCount = countOverBudget(budget, (items ?? []).map((i) => i.price_kobo));
+  }
+  return { source: parsed.source, name: parsed.name, itemCount: parsed.itemCount, overBudgetCount };
 }
 
 // One exchange for an active member who is not the organiser, in any state but cancelled, or null. WHY one answer:
@@ -237,7 +249,8 @@ export async function getMemberExchange(id: string, viewerId: string): Promise<M
     approvalRequired: row.approvalRequired,
     organiserName: organiser.name,
     people: lines,
-    myList: await readOwnList(id),
+    // WHY budget-hint-picker-detail: pass budget so readOwnList can count over-budget items.
+    myList: await readOwnList(id, row.budget),
     state: state.data,
     reopenedUntil: row.reopenedUntil,
   };

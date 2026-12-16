@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { budgetCapError, isUuid, validateItemInput, type ItemErrors } from "@/lib/validation/wishlist";
-import { getExchangeBudget, getIdeaItemExchangeId, getIdeasListExchangeId, getMyPersonalLists } from "./queries";
+import { getExchangeBudget, getIdeaItemExchangeId, getIdeasListExchangeId, getMyPersonalListsWithBudget } from "./queries";
 import type { OwnerWishlistSummary } from "./types";
 
 // Server Actions for Attach list (GC-010, GCO-004 S49). Each validates its input, never takes a user
@@ -52,10 +52,13 @@ function revalidateExchange(exchangeId: string) {
 }
 
 // The picker reads fresh each time it opens, so a list deleted in another tab is not offered.
-export async function listPickerWishlists(): Promise<PickerResult> {
+// WHY budget-hint-picker-detail: when exchangeId is a valid uuid, the exchange budget is fetched so each
+// list row can show how many items exceed it. Invalid or missing exchangeId → no budget → counts are 0.
+export async function listPickerWishlists(exchangeId: unknown): Promise<PickerResult> {
   if (!(await signedInClient())) return { ok: false, reason: "signed-out" };
   try {
-    return { ok: true, wishlists: await getMyPersonalLists() };
+    const budget = isUuid(exchangeId) ? await getExchangeBudget(exchangeId) : null;
+    return { ok: true, wishlists: await getMyPersonalListsWithBudget(budget) };
   } catch {
     return { ok: false, reason: "failed" };
   }
