@@ -26,7 +26,7 @@ const COPY = {
   limited: "We've sent a few codes already. Wait a few minutes, then try again.",
   // WHY separate (option 3): a captcha failure is a client-side check, not a server fault.
   // Listed in docs/copy-pending.md, awaiting approval.
-  captchaFailed: "We couldn't complete a quick security check. Try again.",
+  captchaFailed: "We couldn't complete a quick security check.",
   // Not in a story or design: listed in docs/copy-pending.md.
   failed: "Something went wrong on our side.",
 };
