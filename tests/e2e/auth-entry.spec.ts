@@ -10,6 +10,7 @@ import {
   seedVerifyState,
   stubAuth,
   stubTurnstile,
+  stubTurnstileError,
 } from "./fixtures/auth";
 
 // Slice 1 entry screens that need no database and no email provider: every Supabase auth call from
@@ -612,6 +613,62 @@ test.describe("R1-9 Deep links survive", () => {
     await page.goto("/welcome?next=%2Fexchanges%2F1");
     await expect(page).toHaveURL(/\/login\?next=/);
     expect(new URL(page.url()).searchParams.get("next")).toBe("/welcome?next=%2Fexchanges%2F1");
+  });
+});
+
+test.describe("R1-2 Turnstile failure path (item 29)", () => {
+  // WHY override per-test: beforeEach installs the happy stub; these tests need the error stub.
+  // stubTurnstileError unroutes the happy stub before registering the error stub. It must be called
+  // before open() so the route is in place before the Turnstile script is first requested.
+
+  test("Log in: captcha failure shows the bot-check alert, not the server-error alert, and no code is sent", async ({ page }) => {
+    const calls = await stubAuth(page, { otp: [OTP_SENT] });
+    await stubTurnstileError(page);
+    await open(page, "/login");
+    await page.getByLabel("Email").fill(EMAIL);
+    await page.getByRole("button", { name: "Send code" }).click();
+    await expect(page.getByText("We couldn't complete a quick security check.")).toBeVisible();
+    await expect(page.getByText("Something went wrong on our side.")).toBeHidden();
+    expect(calls.otp).toHaveLength(0);
+  });
+
+  test("Sign up: captcha failure shows the bot-check alert, not the server-error alert, and no code is sent", async ({ page }) => {
+    const calls = await stubAuth(page, { otp: [OTP_SENT] });
+    await stubTurnstileError(page);
+    await open(page, "/signup");
+    await fillSignup(page);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText("We couldn't complete a quick security check.")).toBeVisible();
+    await expect(page.getByText("Something went wrong on our side.")).toBeHidden();
+    expect(calls.otp).toHaveLength(0);
+  });
+
+  test("Verify resend: captcha failure shows the bot-check alert, not the server-error alert, and no code is sent", async ({ page, context }) => {
+    const calls = await stubAuth(page, { otp: [OTP_SENT] });
+    await stubTurnstileError(page);
+    // sentAt 2 minutes ago so the Resend button is immediately available (cooldown has passed).
+    await seedVerifyState(context, page, { email: EMAIL, flow: "login", sentAt: Date.now() - 120_000 });
+    await open(page, "/verify");
+    await page.getByRole("button", { name: "Resend code" }).click();
+    await expect(page.getByText("We couldn't complete a quick security check.")).toBeVisible();
+    await expect(page.getByText("Something went wrong on our side.")).toBeHidden();
+    expect(calls.otp).toHaveLength(0);
+  });
+
+  test("Sign up option-4: first getToken uses the cached token (no reset); 2nd and 3rd each reset", async ({ page }) => {
+    // WHY account: "unknown" otp: [OTP_NO_ACCOUNT, OTP_SENT]: this is the path that uses all three
+    // getToken() calls — checkCaptcha (1st, hits cache), probeCaptcha (2nd, resets widget),
+    // signupCaptcha (3rd, resets widget again) — exercising the full option-4 sequence.
+    await stubAuth(page, { account: "unknown", otp: [OTP_NO_ACCOUNT, OTP_SENT] });
+    await open(page, "/signup");
+    await fillSignup(page);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page).toHaveURL(/\/verify$/);
+    // WHY read after navigation: localStorage persists within the same browser context. /verify
+    // renders its Turnstile but never calls reset() until the user resends, so the counter stays
+    // at the value the Sign up flow left it at.
+    const resets = Number(await page.evaluate(() => localStorage.getItem("__tw_resets") ?? "0"));
+    expect(resets).toBe(2);
   });
 });
 

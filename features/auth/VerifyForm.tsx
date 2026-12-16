@@ -34,12 +34,15 @@ const COPY = {
   helper: "It checks automatically once all 6 digits are in. The code works for 10 minutes.",
   // S03's line, reused for a resend that is refused (docs/copy-pending.md).
   limited: "We've sent a few codes already. Wait a few minutes, then try again.",
+  // WHY separate (option 3): a captcha failure is a client-side check, not a server fault.
+  // Listed in docs/copy-pending.md, awaiting approval.
+  captchaFailed: "We couldn't complete a quick security check.",
   // Not in a story or design: listed in docs/copy-pending.md.
   failed: "Something went wrong on our side.",
 };
 
 type Status = "idle" | "checking" | "locked";
-type Notice = "limited" | "failed" | null;
+type Notice = "limited" | "captcha-failed" | "failed" | null;
 
 export function VerifyForm({ initial, banner }: { initial: VerifyState | null; banner?: ReactNode }) {
   const router = useRouter();
@@ -147,13 +150,13 @@ export function VerifyForm({ initial, banner }: { initial: VerifyState | null; b
     setNotice(null);
     try {
       // WHY (item 29): a fresh Turnstile token for the resend, exactly like the first send.
-      const token = await turnstile.current?.getToken();
-      if (!token) return setNotice("failed");
+      const captcha = await turnstile.current?.getToken();
+      if (!captcha?.ok) return setNotice(captcha ? "captcha-failed" : "failed");
       // A sign-up code is sent again with the account's name; a log-in code never creates anyone.
       const result =
         state.flow === "signup" && state.firstName
-          ? await sendSignupCode(state.email, state.firstName, token)
-          : await sendLoginCode(state.email, token);
+          ? await sendSignupCode(state.email, state.firstName, captcha.token)
+          : await sendLoginCode(state.email, captcha.token);
       if (!result.ok) {
         if (result.kind === "network") return reportNetworkError();
         return setNotice(result.kind === "rate-limited" ? "limited" : "failed");
@@ -252,7 +255,7 @@ export function VerifyForm({ initial, banner }: { initial: VerifyState | null; b
                 </Button>
               }
             >
-              {notice === "limited" ? COPY.limited : COPY.failed}
+              {notice === "limited" ? COPY.limited : notice === "captcha-failed" ? COPY.captchaFailed : COPY.failed}
             </Alert>
           ) : null}
         </div>

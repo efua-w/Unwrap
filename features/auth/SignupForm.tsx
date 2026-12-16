@@ -24,11 +24,14 @@ const COPY = {
   emailIncomplete: "That email looks incomplete. Check the part after the @.",
   exists: "There's already an account with this email.",
   limited: "We've sent a few codes already. Wait a few minutes, then try again.",
+  // WHY separate (option 3): a captcha failure is a client-side check, not a server fault.
+  // Listed in docs/copy-pending.md, awaiting approval.
+  captchaFailed: "We couldn't complete a quick security check.",
   // Not in a story or design: listed in docs/copy-pending.md.
   failed: "Something went wrong on our side.",
 };
 
-type Notice = "limited" | "failed" | null;
+type Notice = "limited" | "captcha-failed" | "failed" | null;
 
 export function SignupForm({ next, banner }: { next?: string; banner?: ReactNode }) {
   const router = useRouter();
@@ -72,21 +75,21 @@ export function SignupForm({ next, banner }: { next?: string; banner?: ReactNode
     try {
       // WHY a fresh token per protected call (item 29): Turnstile tokens are single-use, and Sign up
       // makes up to two (the account check, then a code send). Each getToken resets and re-solves.
-      const checkToken = await turnstile.current?.getToken();
-      if (!checkToken) return setNotice("failed");
+      const checkCaptcha = await turnstile.current?.getToken();
+      if (!checkCaptcha?.ok) return setNotice(checkCaptcha ? "captcha-failed" : "failed");
       // Open item 36 (owner decision 2026-11-04): the server says whether the address has a
       // confirmed account. No account, or an abandoned unconfirmed one, goes straight to the
       // sign-up code (E01), so an unconfirmed account never gets a log-in code or "Account exists".
-      const status = await checkAccountStatus(address, checkToken).catch((): AccountStatus => "unknown");
+      const status = await checkAccountStatus(address, checkCaptcha.token).catch((): AccountStatus => "unknown");
       if (status !== "not-confirmed") {
         // WHY a log-in code with sign-ups off for a confirmed account (R1-4, accepted): Supabase
         // answers a sign-up for an existing address with a log-in code and no error, so this call
         // both sends that code and confirms the account. It is also the fallback when the server
         // could not check ("unknown"): success means an account exists, "no account" means create
         // one. Account enumeration is accepted by the owner (planner Q3, designs S03/S04).
-        const probeToken = await turnstile.current?.getToken();
-        if (!probeToken) return setNotice("failed");
-        const probe = await sendLoginCode(address, probeToken);
+        const probeCaptcha = await turnstile.current?.getToken();
+        if (!probeCaptcha?.ok) return setNotice(probeCaptcha ? "captcha-failed" : "failed");
+        const probe = await sendLoginCode(address, probeCaptcha.token);
         if (probe.ok) {
           await rememberCodeSent({ email: address, flow: "login", next });
           setExists(true);
@@ -98,9 +101,9 @@ export function SignupForm({ next, banner }: { next?: string; banner?: ReactNode
         if (probe.kind !== "no-account") return setNotice("failed");
       }
 
-      const signupToken = await turnstile.current?.getToken();
-      if (!signupToken) return setNotice("failed");
-      const sent = await sendSignupCode(address, name, signupToken);
+      const signupCaptcha = await turnstile.current?.getToken();
+      if (!signupCaptcha?.ok) return setNotice(signupCaptcha ? "captcha-failed" : "failed");
+      const sent = await sendSignupCode(address, name, signupCaptcha.token);
       if (!sent.ok) {
         if (sent.kind === "network") return reportNetworkError();
         return setNotice(sent.kind === "rate-limited" ? "limited" : "failed");
@@ -205,7 +208,7 @@ export function SignupForm({ next, banner }: { next?: string; banner?: ReactNode
             </Button>
           }
         >
-          {notice === "limited" ? COPY.limited : COPY.failed}
+          {notice === "limited" ? COPY.limited : notice === "captcha-failed" ? COPY.captchaFailed : COPY.failed}
         </Alert>
       ) : null}
     </AuthFrame>

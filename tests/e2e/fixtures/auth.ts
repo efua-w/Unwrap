@@ -393,7 +393,13 @@ const TURNSTILE_STUB_SCRIPT = `(() => {
   window.turnstile = {
     ready: function (cb) { if (typeof cb === "function") cb(); },
     render: function (container, opts) { callback = opts && opts.callback; fire(); return "tw-stub-" + (++n); },
-    reset: function () { fire(); },
+    reset: function () {
+      // WHY track resets in localStorage (R1-2): localStorage persists through same-origin navigation,
+      // so a test can read the count after the form navigates to /verify to assert option-4 sequencing.
+      var n = parseInt(localStorage.getItem("__tw_resets") || "0");
+      localStorage.setItem("__tw_resets", String(n + 1));
+      fire();
+    },
     execute: function () { fire(); },
     remove: function () {},
     getResponse: function () { return "test-captcha-token"; },
@@ -402,10 +408,52 @@ const TURNSTILE_STUB_SCRIPT = `(() => {
   if (typeof window.onloadTurnstileCallback === "function") window.onloadTurnstileCallback();
 })();`;
 
+// WHY (R1-2, item 29): simulates a token that expired while the page was backgrounded (the R1-1
+// scenario). render fires success so captchaReady becomes true and the submit button is enabled.
+// isExpired() returns true so getToken() discards the cached token and calls reset(). reset() fires
+// the error callback, settling getToken() with { ok: false, reason: "captcha-error" }.
+const TURNSTILE_ERROR_STUB_SCRIPT = `(() => {
+  var errorCb = null;
+  var n = 0;
+  window.turnstile = {
+    ready: function (cb) { if (typeof cb === "function") cb(); },
+    render: function (container, opts) {
+      errorCb = opts && opts["error-callback"];
+      var cb = opts && opts.callback;
+      setTimeout(function () { if (typeof cb === "function") cb("test-captcha-token"); }, 0);
+      return "tw-stub-" + (++n);
+    },
+    reset: function () {
+      var cb = errorCb;
+      setTimeout(function () { if (typeof cb === "function") cb("110100"); }, 0);
+    },
+    execute: function () {
+      var cb = errorCb;
+      setTimeout(function () { if (typeof cb === "function") cb("110100"); }, 0);
+    },
+    remove: function () {},
+    getResponse: function () { return ""; },
+    isExpired: function () { return true; },
+  };
+  if (typeof window.onloadTurnstileCallback === "function") window.onloadTurnstileCallback();
+})();`;
+
+const TURNSTILE_URL = /challenges\.cloudflare(?:-cn)?\.com\/turnstile\/v0\/api\.js/;
+
 // Replaces the Cloudflare Turnstile script for every test that renders a captcha-gated form. Safe to
 // apply to tests that render no form: the script is simply never requested.
 export async function stubTurnstile(page: Page): Promise<void> {
-  await page.route(/challenges\.cloudflare(?:-cn)?\.com\/turnstile\/v0\/api\.js/, (route) =>
+  await page.route(TURNSTILE_URL, (route) =>
     route.fulfill({ status: 200, contentType: "application/javascript", body: TURNSTILE_STUB_SCRIPT }),
+  );
+}
+
+// Replaces the happy stub with the error stub. Unroutes first so this stub wins even when
+// called after stubTurnstile (which runs in beforeEach for most tests). Must be called before
+// page.goto so the route is in place when the script is first requested.
+export async function stubTurnstileError(page: Page): Promise<void> {
+  await page.unroute(TURNSTILE_URL);
+  await page.route(TURNSTILE_URL, (route) =>
+    route.fulfill({ status: 200, contentType: "application/javascript", body: TURNSTILE_ERROR_STUB_SCRIPT }),
   );
 }
