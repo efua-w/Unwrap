@@ -11,6 +11,7 @@ export type ActivityKind =
   | "join_by_reminder"
   | "event_reminder"
   | "exchange_completed"
+  | "details_changed"
   | "names_drawn_again"
   | "person_changed"
   | "joining_reopened"
@@ -24,6 +25,7 @@ export const SUBJECTLESS_KINDS: readonly ActivityKind[] = [
   "join_by_reminder",
   "event_reminder",
   "exchange_completed",
+  "details_changed",
   "names_drawn_again",
   "person_changed",
   "joining_reopened",

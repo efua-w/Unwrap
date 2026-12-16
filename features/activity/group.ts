@@ -36,6 +36,8 @@ function wording(row: ActivityRow, time: string): { title: string; sub: string }
       return { title: ACTIVITY_COPY.eventReminder(exchange), sub: ACTIVITY_COPY.eventReminderSub(time) };
     case "exchange_completed":
       return { title: ACTIVITY_COPY.completed(exchange), sub: time };
+    case "details_changed":
+      return { title: ACTIVITY_COPY.detailsChanged(exchange), sub: time };
     case "names_drawn_again":
       return { title: ACTIVITY_COPY.drawnAgain(exchange), sub: ACTIVITY_COPY.drawnSub(time) };
     case "person_changed":
