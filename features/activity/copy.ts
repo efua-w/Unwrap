@@ -21,6 +21,7 @@ export const ACTIVITY_COPY = {
   eventReminder: (exchange: string) => `${exchange} is tomorrow.`,
   eventReminderSub: (time: string) => `${time} · Get your gift ready`,
   completed: (exchange: string) => `${exchange} is complete.`,
+  detailsChanged: (exchange: string) => `${exchange} details have been updated.`,
   // pending (docs/copy-pending.md, slice 14, GC-007): the story lists these three kinds; no board draws the rows.
   drawnAgain: (exchange: string) => `Names are drawn again for ${exchange}.`,
   personChanged: (exchange: string) => `Your person has changed in ${exchange}.`,
