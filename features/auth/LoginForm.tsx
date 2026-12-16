@@ -19,11 +19,14 @@ const COPY = {
   noAccount: "We couldn't find an account with this email.",
   // S04 has no "too many codes" frame; this is S03's line, reused (docs/copy-pending.md).
   limited: "We've sent a few codes already. Wait a few minutes, then try again.",
+  // WHY separate (option 3): a captcha failure is a client-side check, not a server fault.
+  // Listed in docs/copy-pending.md, awaiting approval.
+  captchaFailed: "We couldn't complete a quick security check. Try again.",
   // Not in a story or design: listed in docs/copy-pending.md.
   failed: "Something went wrong on our side.",
 };
 
-type Notice = "limited" | "failed" | null;
+type Notice = "limited" | "captcha-failed" | "failed" | null;
 
 export function LoginForm({ next, banner }: { next?: string; banner?: ReactNode }) {
   const router = useRouter();
@@ -57,9 +60,9 @@ export function LoginForm({ next, banner }: { next?: string; banner?: ReactNode 
     setBusy(true);
     try {
       // WHY (item 29): a fresh Turnstile token for the code request; no token, no send.
-      const token = await turnstile.current?.getToken();
-      if (!token) return setNotice("failed");
-      const sent = await sendLoginCode(address, token);
+      const captcha = await turnstile.current?.getToken();
+      if (!captcha?.ok) return setNotice(captcha ? "captcha-failed" : "failed");
+      const sent = await sendLoginCode(address, captcha.token);
       if (!sent.ok) {
         if (sent.kind === "network") return reportNetworkError();
         if (sent.kind === "no-account") {
@@ -148,7 +151,7 @@ export function LoginForm({ next, banner }: { next?: string; banner?: ReactNode 
             </Button>
           }
         >
-          {notice === "limited" ? COPY.limited : COPY.failed}
+          {notice === "limited" ? COPY.limited : notice === "captcha-failed" ? COPY.captchaFailed : COPY.failed}
         </Alert>
       ) : null}
     </AuthFrame>
