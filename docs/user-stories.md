@@ -484,6 +484,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 
 ### GC-010 · Joining: Attach wishlist
 
+**Updated 2026-12-16:** the wishlist picker shows an over-budget item count in each row's hint (e.g. "6 items · updated Sat 31 Oct · 2 items over budget") when items exceed the exchange budget max. The exchange detail "Your part" row shows an urgent chip below the row ("N item(s) over budget") when the attached list has items over budget; the chip does not appear when there is no budget or the count is zero.
+
 **Updated 2026-11-23 (decided by Tobechukwu Olih, slice 11 owner decisions Q1 to Q9, docs/tasks/slice-11.md):** after the draw a list can be attached, or ideas started, only when nothing is attached; an ideas list with no items counts as nothing. If a list is already attached the app refreshes the page without explaining. The attach page has no Skip, and no "Choose a wishlist instead" on an ideas list. "Remove wishlist…" appears only for a personal list that is attached; an ideas list is emptied item by item (Q7) and a list kept from a deleted wishlist cannot be removed. Removing keeps the list and the giver's got-it marks, and Undo brings both back. The exchange page's list row now links to this page.
 
 **Updated 2026-11-13 (decided by Tobechukwu Olih, slice 5 owner decisions Q1 to Q14):** built as `/exchanges/[id]/list` (S11). Skip for now shows only when reached from Join (`?from=join`, Q11); from the exchange page the page has Back and no Skip. Choose a wishlist opens a picker ("Use this wishlist"); Add items instead makes an ideas list for this exchange (add, edit, remove with Undo, names in single quotes, Q9). A chosen wishlist replaces the ideas; the ideas are kept and return when the person switches back. Ideas never appear in My wishlists, cannot be shared and cannot be attached elsewhere. Nobody sees whether another person has added a list. A failed attach shows "We couldn't attach '{name}'. Nothing has changed, so you can try again." with Try again. After the draw (slice 11) and deleting an attached list (slice 16) are out of this slice. Toasts "Wishlist attached. Your giver will see it after the draw." and "Your list is ready. Your giver will see it after the draw." show on the exchange page.
@@ -537,6 +539,8 @@ Every signed-in user. Anyone can be a participant in one exchange and an organis
 - "Your list for this exchange"
 
 ### GC-011 · Joining: You're in
+
+**Updated 2026-12-16:** the You're in page shows an urgent chip below the list row when the attached list has items over budget; the chip is omitted when the count is zero or there is no budget.
 
 **Updated 2026-11-13 (decided by Tobechukwu Olih, slice 5 owner decisions Q1 to Q14):** built as `/exchanges/[id]/joined` (S12). Shows "You're in", the timeline (names drawn, gift day), the list status with its source line, "There's nothing else to do until names are drawn.", Go to exchange and Close. Left out until the features exist: the notification and email promises (slices 7 and 12, Q8), "Share the invite link" (the token stays organiser-only, Q7) and the "You're in" action card (slice 10, Q12). A skipped list reads "No list yet" and "Add one before {day}."; the email sentence is omitted.
 

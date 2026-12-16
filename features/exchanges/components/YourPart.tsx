@@ -1,7 +1,7 @@
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow } from "@/components/ui/ListRow";
-import { yourListSubline } from "@/features/exchange-list/copy";
+import { overBudgetTag, yourListSubline } from "@/features/exchange-list/copy";
 import { EXCHANGE_COPY } from "../copy";
 import type { OwnListSummary } from "../types";
 
@@ -31,6 +31,7 @@ export function YourPart({ mode, exchangeId, list, drawDay }: Props) {
           sub={yourListSubline(list, mode)}
           href={`/exchanges/${exchangeId}/${path}`}
           meta={<Icon icon={CaretRight} className="text-text-muted" />}
+          underTag={overBudgetTag(list.overBudgetCount)}
         />
         <ListRow
           title={copy.buyingTitle}

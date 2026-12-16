@@ -152,19 +152,24 @@ export function currentRow(
   return null;
 }
 
+// WHY budget-hint-picker-detail round 3: the over-budget count moved from the sub text to an underTag
+// chip on the ListRow. These functions now return clean text; callers pass overBudgetTag() as underTag.
+export function overBudgetTag(count: number | undefined): string | undefined {
+  if (!count || count <= 0) return undefined;
+  return count === 1 ? "1 item over budget" : `${count} items over budget`;
+}
+
 // The subline of "Your list for this exchange" on the exchange page (boards Exchange-Detail-before,
 // -nolist, -oattached, -oideas, -ostarted). Names in single quotes (owner Q9). WHY a kept list says only
 // its source line: it can't change, so "You can change it" would be untrue.
 export function yourListSubline(
-  list: { source: ListSource; name: string | null; itemCount: number; overBudgetCount?: number },
+  list: { source: ListSource; name: string | null; itemCount: number },
   mode: ListMode,
 ): string {
   const count = itemCountLabel(list.itemCount);
-  const over = list.overBudgetCount ?? 0;
   switch (list.source) {
     case "wishlist":
-      // WHY budget-hint-picker-detail: append ", N over budget" when any items exceed the exchange max.
-      return `From ${q(list.name ?? "")}. ${count}${over > 0 ? `, ${over} over budget` : ""}. You can change it until the draw.`;
+      return `From ${q(list.name ?? "")}. ${count}. You can change it until the draw.`;
     case "ideas":
       return `Only for this exchange. ${count}. You can change ${list.itemCount === 1 ? "it" : "them"} until the draw.`;
     case "kept":
@@ -177,14 +182,12 @@ export function yourListSubline(
 // The same row after names are drawn (boards Exchange-Detail-drawn, -odrawn, -revealed): the list can no longer change
 // from the exchange page (owner Q7, slice 11 owns the list after the draw), so it says who sees it instead.
 // WHY the participant's "nothing yet" line for both modes: "Add one" would be untrue once names are drawn.
-export function drawnListSubline(list: { source: ListSource; name: string | null; itemCount: number; overBudgetCount?: number }): string {
+export function drawnListSubline(list: { source: ListSource; name: string | null; itemCount: number }): string {
   const count = itemCountLabel(list.itemCount);
-  const over = list.overBudgetCount ?? 0;
   const seen = `Only your giver can see ${list.itemCount === 1 ? "it" : "them"}.`;
   switch (list.source) {
     case "wishlist":
-      // WHY budget-hint-picker-detail: same over-budget count in the drawn view.
-      return `From ${q(list.name ?? "")}. ${count}${over > 0 ? `, ${over} over budget` : ""}. ${seen}`;
+      return `From ${q(list.name ?? "")}. ${count}. ${seen}`;
     case "ideas":
       return `Only for this exchange. ${count}. ${seen}`;
     case "kept":

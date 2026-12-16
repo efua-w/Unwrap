@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/Button";
 import { ListRow } from "@/components/ui/ListRow";
 import { DRAW_COPY } from "@/features/draw/copy";
 import type { DrawSummary } from "@/features/draw/types";
-import { drawnListSubline } from "@/features/exchange-list/copy";
+import { drawnListSubline, overBudgetTag } from "@/features/exchange-list/copy";
 import { DetailRows } from "@/features/joining/components/DetailRows";
 import { formatDayTime, formatYmdDay, zoneShortName } from "@/lib/dates/format";
 import { budgetLabel } from "@/lib/money/budget";
@@ -66,7 +66,11 @@ export function ExchangeComplete(props: Props) {
           <ul>
             {/* WHY not a link, and no caret (board, reviewer R1-2): there is nothing to open, and a caret on a row with no
                 href and no onClick promises an action that does not exist and cannot be focused. */}
-            <ListRow title={copy.yourListTitle} sub={drawnListSubline(list)} />
+            <ListRow
+              title={copy.yourListTitle}
+              sub={drawnListSubline(list)}
+              underTag={overBudgetTag(list.overBudgetCount)}
+            />
           </ul>
         ) : (
           <p className="text-body-base-regular text-text-secondary">{DRAW_COPY.justOrganisingBody}</p>

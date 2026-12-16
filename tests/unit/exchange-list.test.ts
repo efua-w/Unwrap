@@ -8,6 +8,7 @@ import {
   ideaCountLabel,
   ideasHeading,
   listGone,
+  overBudgetTag,
   priceHelper,
   priceOverBudget,
   removedToast,
@@ -248,11 +249,11 @@ describe("You're in (GC-011)", () => {
     });
   });
 
-  it("appends over-budget count to the below line for a wishlist source", () => {
+  it("the below line for a wishlist source is always clean (over-budget count moves to underTag chip)", () => {
     const base = { source: "wishlist" as const, wishlistId: ID, name: "My Christmas wishlist", itemCount: 6 };
     expect(listStatus({ ...base, overBudgetCount: 0 }, "Fri 27 Nov").below).toBe("6 items. You can change it until names are drawn.");
-    expect(listStatus({ ...base, overBudgetCount: 1 }, "Fri 27 Nov").below).toBe("6 items, 1 over budget. You can change it until names are drawn.");
-    expect(listStatus({ ...base, overBudgetCount: 2 }, "Fri 27 Nov").below).toBe("6 items, 2 over budget. You can change it until names are drawn.");
+    expect(listStatus({ ...base, overBudgetCount: 1 }, "Fri 27 Nov").below).toBe("6 items. You can change it until names are drawn.");
+    expect(listStatus({ ...base, overBudgetCount: 2 }, "Fri 27 Nov").below).toBe("6 items. You can change it until names are drawn.");
   });
 
   it("describes the list status by source", () => {
@@ -283,40 +284,26 @@ describe("You're in (GC-011)", () => {
 describe("over-budget copy (budget-hint-picker-detail)", () => {
   const wishlistBase = { source: "wishlist" as const, name: "My Christmas wishlist", itemCount: 6 };
 
-  describe("yourListSubline — wishlist source", () => {
-    it("omits the clause when 0 items are over budget", () => {
-      expect(yourListSubline({ ...wishlistBase, overBudgetCount: 0 }, "participant")).toBe(
-        "From 'My Christmas wishlist'. 6 items. You can change it until the draw.",
-      );
-    });
-    it("appends singular count when 1 item is over budget", () => {
-      expect(yourListSubline({ ...wishlistBase, overBudgetCount: 1 }, "participant")).toBe(
-        "From 'My Christmas wishlist'. 6 items, 1 over budget. You can change it until the draw.",
-      );
-    });
-    it("appends plural count when 2 items are over budget", () => {
-      expect(yourListSubline({ ...wishlistBase, overBudgetCount: 2 }, "participant")).toBe(
-        "From 'My Christmas wishlist'. 6 items, 2 over budget. You can change it until the draw.",
-      );
+  describe("yourListSubline — wishlist source (over-budget count moved to underTag chip)", () => {
+    it("returns clean text with no mention of over-budget count", () => {
+      const expected = "From 'My Christmas wishlist'. 6 items. You can change it until the draw.";
+      expect(yourListSubline(wishlistBase, "participant")).toBe(expected);
     });
   });
 
-  describe("drawnListSubline — wishlist source", () => {
-    it("omits the clause when 0 items are over budget", () => {
-      expect(drawnListSubline({ ...wishlistBase, overBudgetCount: 0 })).toBe(
-        "From 'My Christmas wishlist'. 6 items. Only your giver can see them.",
-      );
+  describe("drawnListSubline — wishlist source (over-budget count moved to underTag chip)", () => {
+    it("returns clean text with no mention of over-budget count", () => {
+      const expected = "From 'My Christmas wishlist'. 6 items. Only your giver can see them.";
+      expect(drawnListSubline(wishlistBase)).toBe(expected);
     });
-    it("appends singular count when 1 item is over budget", () => {
-      expect(drawnListSubline({ ...wishlistBase, overBudgetCount: 1 })).toBe(
-        "From 'My Christmas wishlist'. 6 items, 1 over budget. Only your giver can see them.",
-      );
-    });
-    it("appends plural count when 2 items are over budget", () => {
-      expect(drawnListSubline({ ...wishlistBase, overBudgetCount: 2 })).toBe(
-        "From 'My Christmas wishlist'. 6 items, 2 over budget. Only your giver can see them.",
-      );
-    });
+  });
+
+  describe("overBudgetTag", () => {
+    it("singular for 1", () => expect(overBudgetTag(1)).toBe("1 item over budget"));
+    it("plural for 2", () => expect(overBudgetTag(2)).toBe("2 items over budget"));
+    it("plural for many", () => expect(overBudgetTag(5)).toBe("5 items over budget"));
+    it("returns undefined for 0", () => expect(overBudgetTag(0)).toBeUndefined());
+    it("returns undefined for undefined", () => expect(overBudgetTag(undefined)).toBeUndefined());
   });
 
   describe("picker hint — overBudgetCount on OwnerWishlistSummary", () => {

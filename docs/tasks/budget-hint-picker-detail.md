@@ -101,3 +101,32 @@ Findings:
 - R1-5 (low): No unit tests for the new copy in yourListSubline, drawnListSubline, listStatus or picker hint.
 
 Signed-in visual check at 390/768 still needed before slice is complete.
+
+## Design update — 2026-12-16
+
+The design spec for Exchange-Detail-beforebudget was updated. The over-budget count is no longer embedded in the `sub` text. It is now a separate `underTag` prop on `UwListItem`, rendered as a chip below the row:
+
+- `sub` stays clean: `From "My Christmas wishlist". 6 items. You can change it until the draw.`
+- New prop: `underTag="2 items over budget"` → renders a `<Chip variant="urgent">` below the row's `<li>`, outside the clickable target
+
+This requires:
+1. `ListRow` gains `underTag?: string` prop — renders `<Chip variant="urgent">{underTag}</Chip>` below the `<li>` body, NOT inside the link/button target
+2. `yourListSubline` / `drawnListSubline` in `copy.ts` — revert to NOT including `, N over budget` in the text
+3. `listStatus` `below` text in `joined.ts` — revert to clean text; You're in page row also gets `underTag`
+4. Callers that render the "Your list" row pass `underTag` to `ListRow` when `overBudgetCount > 0`
+5. Copy tests updated accordingly
+6. Picker hint (RadioOption hint text with `· N items over budget`) is unchanged
+
+## Builder round 3 — 2026-12-16 — planned
+
+## Builder — round 3 — 2026-12-16
+
+- Files changed: components/ui/ListRow.tsx, features/exchange-list/copy.ts, features/exchange-list/joined.ts, features/exchange-list/components/JoinedContent.tsx, features/exchanges/components/YourPart.tsx, features/exchanges/components/ExchangeDrawn.tsx, features/exchanges/components/ExchangeComplete.tsx, tests/unit/exchange-list.test.ts
+- Work completed: underTag chip on ListRow; reverted sub text; overBudgetTag helper in copy.ts; callers updated (YourPart, ExchangeDrawn, ExchangeComplete, JoinedContent); tests updated
+- Checks: typecheck PASS, lint PASS, tokens:check PASS, npm test PASS 726/726
+- Outstanding issues: None
+- Next action: Tester
+
+## Tester — round 3 — 2026-12-16
+
+Verdict: PASS — all 10 ACs confirmed. typecheck/lint/tokens/test all pass (726/726). E2E not run.

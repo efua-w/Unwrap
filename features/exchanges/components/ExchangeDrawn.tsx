@@ -10,7 +10,7 @@ import { DRAW_COPY } from "@/features/draw/copy";
 import { RecipientNameProvider } from "@/features/draw/components/RecipientName";
 import { RecipientRow } from "@/features/draw/components/RecipientRow";
 import type { DrawSummary, MyAssignment } from "@/features/draw/types";
-import { drawnListSubline } from "@/features/exchange-list/copy";
+import { drawnListSubline, overBudgetTag } from "@/features/exchange-list/copy";
 import type { ExclusionsEntry } from "@/features/exclusions/types";
 import { DetailRows } from "@/features/joining/components/DetailRows";
 import { RevealedCard } from "@/features/gifting/components/RevealedCard";
@@ -187,6 +187,7 @@ export function ExchangeDrawn(props: Props) {
                 sub={drawnListSubline(list)}
                 href={`/exchanges/${e.id}/${organiser ? "my-list" : "list"}`}
                 meta={<Icon icon={CaretRight} className="text-text-muted" />}
+                underTag={overBudgetTag(list.overBudgetCount)}
               />
               {assignment ? (
                 <RecipientRow

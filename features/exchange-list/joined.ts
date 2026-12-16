@@ -112,13 +112,11 @@ export function listStatus(list: MyExchangeList, joinDay: string, joinByReminder
   const sub = sourceSubline(list.source, list.name);
   switch (list.source) {
     case "wishlist": {
-      // WHY budget-hint-picker-detail: append ", N over budget" when items exceed the exchange max.
-      const over = list.overBudgetCount;
       return {
         missing: false,
         title: list.name ?? JOINED_COPY.listHeading,
         sub: sub ?? "",
-        below: `${itemCountLabel(list.itemCount)}${over > 0 ? `, ${over} over budget` : ""}. ${JOINED_COPY.editable}`,
+        below: `${itemCountLabel(list.itemCount)}. ${JOINED_COPY.editable}`,
       };
     }
     case "ideas":
