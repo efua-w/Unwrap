@@ -2,6 +2,7 @@ import { Check, Lock } from "@phosphor-icons/react/dist/ssr";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
 import { Button } from "@/components/ui/Button";
 import { Icon, type PhosphorIcon } from "@/components/ui/Icon";
+import { Wordmark } from "@/components/ui/Wordmark";
 import { HowItWorks } from "@/features/onboarding/HowItWorks";
 import { CookieBanner } from "@/components/landing/CookieBanner";
 
@@ -19,7 +20,7 @@ export default function Page() {
     <div className="flex min-h-dvh flex-col">
       <OfflineBanner />
       <header className="flex min-h-48 items-center justify-between px-20 pt-16 md:px-40 md:pt-32">
-        <p className="font-heading text-heading-4">Unwrap</p>
+        <Wordmark height={24} />
         <Button variant="link" href="/login">
           Log in
         </Button>

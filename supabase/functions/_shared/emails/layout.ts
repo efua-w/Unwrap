@@ -34,9 +34,15 @@ function cell(padding: string, style: string, inner: string, classes = "uw-pad")
 
 const body = (colour: string) => `font-family:${SANS}; font-size:16px; line-height:1.5; color:${colour};`;
 
-export function renderHtml(c: EmailContent): string {
+export function renderHtml(c: EmailContent, baseUrl?: string): string {
+  const wordmarkImg = baseUrl
+    ? `<img src="${baseUrl}/unwrap-wordmark.svg" alt="Unwrap" width="97" height="38" style="display:block; border:0;">`
+    : "Unwrap";
+  const wordmarkStyle = baseUrl
+    ? ""
+    : `font-family:${SERIF}; font-weight:700; font-size:24px; line-height:1.3; color:#191a1c;`;
   const rows: string[] = [
-    cell("32px 40px 16px", `font-family:${SERIF}; font-weight:700; font-size:24px; line-height:1.3; color:#191a1c;`, "Unwrap"),
+    cell("32px 40px 16px", wordmarkStyle, wordmarkImg),
     cell(
       "8px 40px 16px",
       `font-family:${SERIF}; font-weight:400; font-size:30px; line-height:1.3; color:#191a1c;`,

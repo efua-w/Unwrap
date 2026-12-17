@@ -2,6 +2,7 @@ import { X } from "@phosphor-icons/react/dist/ssr";
 import type { ReactNode } from "react";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
 import { Button } from "@/components/ui/Button";
+import { Wordmark } from "@/components/ui/Wordmark";
 
 // The page around the invite screens (S02, S10, S13). Outside AppShell on purpose: the visitor may have
 // no account, so there is no sidebar or tabs, only the wordmark. Boards: Entry-Invite-*, Joining-Confirm-*,
@@ -22,7 +23,7 @@ export function InviteFrame({
     <div className="flex min-h-dvh flex-col">
       <OfflineBanner />
       <header className="flex min-h-48 items-center justify-between px-20 pt-16 md:px-40 md:pt-32">
-        <p className="font-heading text-heading-4">Unwrap</p>
+        <Wordmark height={24} />
         {close ? <Button variant="icon" icon={X} label={close.label} href={close.href} /> : null}
       </header>
       <main id="main" tabIndex={-1} className="flex flex-1 flex-col focus:outline-none md:items-center md:px-40 md:py-64">

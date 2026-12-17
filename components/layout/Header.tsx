@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/ui/Avatar";
+import { Wordmark } from "@/components/ui/Wordmark";
 import { PROFILE_HREF } from "./nav-items";
 import type { ShellProfile } from "./Sidebar";
 // WHY BackButton is its own module: it needs client code to go back through history (owner, 2026-12-07), and this file is
@@ -24,7 +25,7 @@ export function Header(props: Props) {
   return (
     <div className="pt-16 md:hidden">
       <header className="flex h-48 items-center justify-between px-20">
-        <p className="font-heading text-heading-4">Unwrap</p>
+        <Wordmark height={24} />
         <ProfileLink profile={props.profile} />
       </header>
     </div>
