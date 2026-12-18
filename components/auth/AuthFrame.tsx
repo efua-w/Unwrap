@@ -1,6 +1,7 @@
 import type { FormEventHandler, ReactNode } from "react";
 import { BackButton, Header } from "@/components/layout/Header";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
+import { Wordmark } from "@/components/ui/Wordmark";
 
 type Props = {
   title: string;
@@ -32,12 +33,12 @@ export function AuthFrame({ title, intro, eyebrow, headerAction, backHref, banne
         <>
           <Header variant="back" back={{ label: "Back", href: backHref }} />
           <header className="min-h-48 items-center px-40 pt-32 max-md:hidden md:flex">
-            <p className="font-heading text-heading-4">Unwrap</p>
+            <Wordmark height={31} />
           </header>
         </>
       ) : (
         <header className="flex min-h-48 items-center justify-between gap-16 pl-20 pr-12 pt-16 md:px-40 md:pt-32">
-          <p className="font-heading text-heading-4">Unwrap</p>
+          <Wordmark height={31} />
           {headerAction}
         </header>
       )}

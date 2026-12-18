@@ -24,7 +24,7 @@ Both emails have the same subject on purpose, so people can search their inbox f
 | Page background | `#f7f7f7`, padding 32px 24px | `#f7f7f7`, padding 16px 8px 24px |
 | Card | white, max-width 600px, corner radius 16px | same |
 | Card side padding | 40px | 20px |
-| Wordmark "Unwrap" | Bona Nova 700, 24px / 1.3, `#191a1c` | same |
+| Wordmark | `<img>` 97×38px, `src="https://unwrap.ink/unwrap-wordmark.svg"`, alt="Unwrap" | same |
 | Heading | Bona Nova 400, 30px / 1.3, `#191a1c` | 24px |
 | Greeting | Plus Jakarta Sans 16px / 1.5, `#191a1c` | same |
 | Body text | 16px / 1.5, `#414347` | same |
@@ -73,7 +73,9 @@ Both emails have the same subject on purpose, so people can search their inbox f
     <td class="uw-outer" align="center" style="padding:32px 24px 32px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; background:#ffffff; border-radius:16px;">
         <tr>
-          <td class="uw-pad" style="padding:32px 40px 16px; font-family:'Bona Nova', Georgia, Cambria, 'Times New Roman', serif; font-weight:700; font-size:24px; line-height:1.3; color:#191a1c;">Unwrap</td>
+          <td class="uw-pad" style="padding:32px 40px 16px;">
+            <img src="https://unwrap.ink/unwrap-wordmark.svg" alt="Unwrap" width="97" height="38" style="display:block; border:0;">
+          </td>
         </tr>
         <tr>
           <td class="uw-pad uw-h" style="padding:8px 40px 16px; font-family:'Bona Nova', Georgia, Cambria, 'Times New Roman', serif; font-weight:400; font-size:30px; line-height:1.3; color:#191a1c;">Here's your code</td>
@@ -151,7 +153,9 @@ Supabase sends this template when an existing account asks for a log-in code. Wi
     <td class="uw-outer" align="center" style="padding:32px 24px 32px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; background:#ffffff; border-radius:16px;">
         <tr>
-          <td class="uw-pad" style="padding:32px 40px 16px; font-family:'Bona Nova', Georgia, Cambria, 'Times New Roman', serif; font-weight:700; font-size:24px; line-height:1.3; color:#191a1c;">Unwrap</td>
+          <td class="uw-pad" style="padding:32px 40px 16px;">
+            <img src="https://unwrap.ink/unwrap-wordmark.svg" alt="Unwrap" width="97" height="38" style="display:block; border:0;">
+          </td>
         </tr>
         <tr>
           <td class="uw-pad uw-h" style="padding:8px 40px 16px; font-family:'Bona Nova', Georgia, Cambria, 'Times New Roman', serif; font-weight:400; font-size:30px; line-height:1.3; color:#191a1c;">Your log-in code</td>

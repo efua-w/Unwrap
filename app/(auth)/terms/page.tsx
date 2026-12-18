@@ -3,6 +3,7 @@ import { Check } from "@phosphor-icons/react/dist/ssr";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
+import { Wordmark } from "@/components/ui/Wordmark";
 
 // Terms of service page. Public, no auth required. Board: Entry-Terms-default-m.
 export const metadata = { title: "Terms of service — Unwrap" };
@@ -76,8 +77,8 @@ export default function TermsPage() {
       <Header variant="back" back={{ label: "Go back", href: "/" }} />
       {/* WHY desktop header: Header variant="back" is md:hidden; desktop needs a home link. */}
       <header className="hidden min-h-48 items-center px-40 pt-32 md:flex">
-        <Link href="/" className="font-heading text-heading-4 text-text-primary no-underline">
-          Unwrap
+        <Link href="/" className="rounded focus-ring">
+          <Wordmark height={38} />
         </Link>
       </header>
       <main className="flex-1 overflow-y-auto px-20 pb-32 pt-16 md:mx-auto md:max-w-dialog md:px-0">

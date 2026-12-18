@@ -1,7 +1,7 @@
 import { budgetText, formatGiftDay, formatMoment, formatMomentAt } from "./dates.ts";
 import { firstName, oneLine } from "./escape.ts";
 import { renderHtml, renderText, type EmailContent } from "./layout.ts";
-import { exchangeLink, inviteLink, notificationsLink, participantsLink, recipientLink, revealLink } from "./links.ts";
+import { cleanBaseUrl, exchangeLink, inviteLink, notificationsLink, participantsLink, recipientLink, revealLink } from "./links.ts";
 import type { RenderedEmail, RenderInput } from "./types.ts";
 
 // The emails slices 7, 8, 10, 12 and 16 send, from boards Email-E06, -E07, -E08, -E09, -E10, -E12, -E15, -E19, -E21, -E23 and -E24 (canvas "Unwrap").
@@ -452,5 +452,5 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
 
 export function renderEmail(input: RenderInput, appBaseUrl: string): RenderedEmail {
   const { subject, ...c } = content(input, appBaseUrl);
-  return { subject: oneLine(subject), preview: c.preview, html: renderHtml(c), text: renderText(c) };
+  return { subject: oneLine(subject), preview: c.preview, html: renderHtml(c, cleanBaseUrl(appBaseUrl)), text: renderText(c) };
 }
