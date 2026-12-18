@@ -25,7 +25,7 @@ export function Header(props: Props) {
   return (
     <div className="pt-16 md:hidden">
       <header className="flex h-48 items-center justify-between px-20">
-        <Wordmark height={24} />
+        <Wordmark height={31} />
         <ProfileLink profile={props.profile} />
       </header>
     </div>

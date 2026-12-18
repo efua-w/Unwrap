@@ -1,9 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Your sign-in code</title></head>
-<body>
-  <p>Your sign-in code for Unwrap is:</p>
-  <p style="font-size:2rem;font-weight:bold;letter-spacing:0.25em">{{ .Token }}</p>
-  <p>The code works for 10 minutes and can only be used once.</p>
+<body style="font-family:sans-serif;padding:32px;background:#f7f7f7;">
+  <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:32px;">
+    <img src="https://unwrap.ink/unwrap-wordmark.svg" alt="Unwrap" width="97" height="38" style="display:block;border:0;margin-bottom:24px;">
+    <p>Your sign-in code for Unwrap is:</p>
+    <p style="font-size:2rem;font-weight:bold;letter-spacing:0.25em">{{ .Token }}</p>
+    <p>The code works for 10 minutes and can only be used once.</p>
+  </div>
 </body>
 </html>

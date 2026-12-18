@@ -1,9 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Your code to change your email</title></head>
-<body>
-  <p>Your code to change your email on Unwrap is:</p>
-  <p style="font-size:2rem;font-weight:bold;letter-spacing:0.25em">{{ .Token }}</p>
-  <p>The code works for 10 minutes and can only be used once. If you didn't ask to change your email, you can ignore this message.</p>
+<body style="font-family:sans-serif;padding:32px;background:#f7f7f7;">
+  <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:32px;">
+    <img src="https://unwrap.ink/unwrap-wordmark.svg" alt="Unwrap" width="97" height="38" style="display:block;border:0;margin-bottom:24px;">
+    <p>Your code to change your email on Unwrap is:</p>
+    <p style="font-size:2rem;font-weight:bold;letter-spacing:0.25em">{{ .Token }}</p>
+    <p>The code works for 10 minutes and can only be used once. If you didn't ask to change your email, you can ignore this message.</p>
+  </div>
 </body>
 </html>

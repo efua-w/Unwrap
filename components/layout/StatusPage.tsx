@@ -10,7 +10,7 @@ export function StatusPage({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col">
       <OfflineBanner />
       <header className="flex min-h-48 items-center px-20 pt-16 md:px-40 md:pt-32">
-        <Wordmark height={24} />
+        <Wordmark height={38} />
       </header>
       <main id="main" tabIndex={-1} className="flex flex-1 flex-col px-20 pb-24 pt-16 focus:outline-none md:items-center md:px-40 md:py-64">
         <div className="w-full md:max-w-dialog">{children}</div>

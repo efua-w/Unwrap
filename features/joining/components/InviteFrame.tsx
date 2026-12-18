@@ -23,7 +23,7 @@ export function InviteFrame({
     <div className="flex min-h-dvh flex-col">
       <OfflineBanner />
       <header className="flex min-h-48 items-center justify-between px-20 pt-16 md:px-40 md:pt-32">
-        <Wordmark height={24} />
+        <Wordmark height={38} />
         {close ? <Button variant="icon" icon={X} label={close.label} href={close.href} /> : null}
       </header>
       <main id="main" tabIndex={-1} className="flex flex-1 flex-col focus:outline-none md:items-center md:px-40 md:py-64">

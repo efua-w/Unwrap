@@ -33,12 +33,12 @@ export function AuthFrame({ title, intro, eyebrow, headerAction, backHref, banne
         <>
           <Header variant="back" back={{ label: "Back", href: backHref }} />
           <header className="min-h-48 items-center px-40 pt-32 max-md:hidden md:flex">
-            <Wordmark height={24} />
+            <Wordmark height={31} />
           </header>
         </>
       ) : (
         <header className="flex min-h-48 items-center justify-between gap-16 pl-20 pr-12 pt-16 md:px-40 md:pt-32">
-          <Wordmark height={24} />
+          <Wordmark height={31} />
           {headerAction}
         </header>
       )}

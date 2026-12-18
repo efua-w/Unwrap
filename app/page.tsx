@@ -20,7 +20,7 @@ export default function Page() {
     <div className="flex min-h-dvh flex-col">
       <OfflineBanner />
       <header className="flex min-h-48 items-center justify-between px-20 pt-16 md:px-40 md:pt-32">
-        <Wordmark height={24} />
+        <Wordmark height={38} />
         <Button variant="link" href="/login">
           Log in
         </Button>
