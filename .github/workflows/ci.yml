@@ -97,4 +97,6 @@ jobs:
         if: ${{ hashFiles('lib/supabase/database.types.ts') != '' }}
         run: |
           npx supabase gen types typescript --db-url postgresql://postgres:postgres@127.0.0.1:54322/postgres --schema public > "$RUNNER_TEMP/database.types.ts"
-          diff -u lib/supabase/database.types.ts "$RUNNER_TEMP/database.types.ts"
+          npx oxfmt lib/supabase/database.types.ts > "$RUNNER_TEMP/committed.fmt.ts"
+          npx oxfmt "$RUNNER_TEMP/database.types.ts" > "$RUNNER_TEMP/generated.fmt.ts"
+          diff -u "$RUNNER_TEMP/committed.fmt.ts" "$RUNNER_TEMP/generated.fmt.ts"
