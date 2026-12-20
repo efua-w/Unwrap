@@ -61,17 +61,18 @@ export function RevealedPerson({
     </span>
   );
   return (
-    <div aria-hidden={motion ? "true" : undefined} className="relative flex flex-col items-start gap-8">
-      <div ref={motion?.slot} className={`self-start${motion ? " opacity-0" : ""}`}>
+    // WHY centred: owner decision 2026-12-20 (D8) overrides the left-aligned Revealed boards; the motion lands on the measured slot.
+    <div aria-hidden={motion ? "true" : undefined} className="relative flex flex-col items-center gap-8 text-center">
+      <div ref={motion?.slot} className={motion ? "opacity-0" : undefined}>
         <Avatar name={name} size="profile" decorative />
       </div>
       {motion ? (
-        <div className="flex flex-col gap-8">
+        <div className="flex flex-col items-center gap-8">
           {label}
           {person}
         </div>
       ) : (
-        <h1 ref={headingRef} tabIndex={-1} className="flex flex-col gap-8 focus:outline-none">
+        <h1 ref={headingRef} tabIndex={-1} className="flex flex-col items-center gap-8 focus:outline-none">
           {label}
           {person}
         </h1>

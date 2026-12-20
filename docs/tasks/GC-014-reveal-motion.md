@@ -111,3 +111,10 @@ Easing: `eo` = ease-out, `eio` = ease-in-out, `seg(t, a, b)` = clamp((t−a)/(b�
 - Outstanding issues: signed-in e2e (`E2E_ALLOW_DRAW=1`, seeded DB) and visual click-through at 390/768/1440, including reduced motion. Items 193 (name 30 vs 36px mobile) and 194 (storage-blocked devices) for the owner. 18 pre-existing emails.test.ts failures (from #52) need their own fix.
 - Next action: owner runs the signed-in check; then commit.
 
+## Change request — D8 — 2026-12-20
+- Task: GC-014-reveal-motion — owner asked mid-slice (Tobechukwu Olih, with a screenshot): centre the card content on reveal and make the motion match. Logged as its own change, for its own commit.
+- Requirements: GC-014; overrides the left alignment on boards Exchange-Reveal-revealed-m/-d and -empty-m (horizontal only; content stays at the bottom of the card, as in the screenshot).
+- Files/components: `features/draw/components/RevealCardParts.tsx` (`RevealedPerson`: items-center, text-center), `docs/user-stories.md` (D8 line).
+- Work completed: motion code unchanged; `RevealMotion` measures the landing slot against the card centre, so the matched avatar now lands on the centred avatar and the label and name rise in centred.
+- Outstanding issues: visual check of the landing at 390/768/1440.
+- Next action: checks, then tester/reviewer confirm.
