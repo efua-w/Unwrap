@@ -1,4 +1,5 @@
 import "server-only";
+import { initials } from "@/components/ui/initials";
 import { fromView } from "@/features/exchanges/queries";
 import type { BudgetRange } from "@/lib/money/budget";
 import { createClient } from "@/lib/supabase/server";
@@ -72,4 +73,21 @@ export async function getRevealExchange(exchangeId: string): Promise<RevealExcha
   if (!view.data || (state.data !== "drawn" && state.data !== "event_passed")) return null;
   const row = fromView(view.data);
   return { name: row.name, budget: row.budget, giftDay: row.giftDay };
+}
+
+// The initials of everyone else taking part, for the circle in the reveal motion (GC-014, D1). WHY get_exchange_people and not
+// get_participants: the giver is any active member, and get_participants answers the organiser only (and carries emails);
+// get_exchange_people answers every active member with display names and flags, no email, id or pair (AC-34). WHY mapped to
+// initials at once: the circle needs two letters per person and nothing that says who gives to whom. The viewer is left out
+// (you cannot draw yourself). A failed read gives an empty circle: the motion still works with just the matched person.
+export async function getRevealCircle(exchangeId: string): Promise<string[]> {
+  if (!isUuid(exchangeId)) return [];
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("get_exchange_people", { p_exchange: exchangeId });
+    if (error || !data) return [];
+    return data.filter((p) => p.taking_part && !p.is_me).map((p) => initials(p.display_name));
+  } catch {
+    return [];
+  }
 }

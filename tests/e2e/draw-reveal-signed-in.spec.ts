@@ -212,8 +212,10 @@ for (const { name: width, viewport } of VIEWPORTS) {
           for (const first of ["Ife", "Emeka", "Tolu"]) expect(html).not.toContain(first);
 
           await page.getByRole("button", { name: "Reveal who you got" }).click();
+          // GC-014 motion: about 6 s of unwrap and draw before the Revealed screen; the buttons are disabled meanwhile (D3).
+          await expect(page.getByRole("button", { name: "Reveal who you got" })).toBeDisabled();
+          await expect(page.getByRole("heading", { level: 1 })).toContainText(/Ife|Emeka|Tolu/, { timeout: 15_000 });
           await expect(page.getByText("You're buying for")).toBeVisible();
-          await expect(page.getByRole("heading", { level: 1 })).toContainText(/Ife|Emeka|Tolu/);
           await expect(page.getByRole("button", { name: "Hide again" })).toBeVisible();
           // Slice 11 (GC-015): the revealed page links to the person's wishlist.
           await expect(page.getByRole("link", { name: "View their wishlist" })).toHaveAttribute("href", `/exchanges/${exchange.id}/recipient`);
@@ -229,6 +231,31 @@ for (const { name: width, viewport } of VIEWPORTS) {
           await expect(page.getByText("Names are drawn for Draw swap.")).toHaveCount(0);
         } finally {
           await host.context.close();
+        }
+      });
+
+      // GC-014 R1-1: the circle is read through get_exchange_people, which any member may call (the organiser-only read gave a
+      // non-organiser giver an empty circle). The avatar layer is aria-hidden, so it is found by that and not by a role.
+      test("non-organiser giver: the reveal motion's circle holds several avatars", async ({ browser }) => {
+        test.setTimeout(180_000);
+        const { ngozi, joined, exchange } = await exchangeWith("Circle swap", ["Ife", "Emeka", "Tolu"]);
+        const [ife] = joined;
+        const host = await signedIn(browser, viewport, ngozi, `/exchanges/${exchange.id}`);
+        try {
+          await drawFromTheSheet(host.page, "Circle swap");
+        } finally {
+          await host.context.close();
+        }
+
+        const giver = await signedIn(browser, viewport, ife, `/exchanges/${exchange.id}/reveal`);
+        try {
+          const page = giver.page;
+          await page.getByRole("button", { name: "Reveal who you got" }).click();
+          // WHY more than one: everyone else taking part (3 here, the matched person among them) is in the circle.
+          await expect.poll(() => page.locator("div.pointer-events-none[aria-hidden='true'] > span").count(), { timeout: 15_000 }).toBeGreaterThan(1);
+          await expect(page.getByRole("heading", { level: 1 })).toContainText(/Ngozi|Emeka|Tolu/, { timeout: 15_000 });
+        } finally {
+          await giver.context.close();
         }
       });
 
