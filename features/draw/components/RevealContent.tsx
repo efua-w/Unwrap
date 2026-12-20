@@ -6,7 +6,7 @@ import { formatYmdDay, zoneShortName } from "@/lib/dates/format";
 import { readViewerTimeZone } from "@/lib/dates/viewer-time-zone";
 import { budgetLabel } from "@/lib/money/budget";
 import { DRAW_COPY } from "../copy";
-import { getMyAssignment, getRevealExchange } from "../queries";
+import { getMyAssignment, getRevealCircle, getRevealExchange } from "../queries";
 import { RevealFlow } from "./RevealFlow";
 
 // GC-014 Reveal (S15; boards Exchange-Reveal-*). Anyone with a current assignment as giver, while names are drawn or the
@@ -35,7 +35,7 @@ export async function RevealContent({ id }: { id: string }) {
     );
   }
   const { assignment, exchange } = loaded;
-  const timeZone = await readViewerTimeZone();
+  const [timeZone, circle] = await Promise.all([readViewerTimeZone(), getRevealCircle(id)]);
   return (
     <RevealFlow
       exchangeId={id}
@@ -47,6 +47,7 @@ export async function RevealContent({ id }: { id: string }) {
       giftDay={formatYmdDay(exchange.giftDay) ?? ""}
       zoneLine={DRAW_COPY.zoneLine(zoneShortName(new Date(), timeZone))}
       closeHref={`/exchanges/${id}`}
+      circle={circle}
     />
   );
 }

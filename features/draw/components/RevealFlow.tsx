@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useNetworkStatus } from "@/components/layout/NetworkStatusProvider";
 import { Alert } from "@/components/ui/Alert";
-import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow } from "@/components/ui/ListRow";
@@ -21,6 +20,8 @@ import { recipientFirst } from "../format";
 import { clearHidden, deviceStore, setHidden } from "../storage";
 import type { Recipient } from "../types";
 import { useDeviceHidden } from "../use-device-hidden";
+import { PersonSizer, REVEAL_CARD, RevealedPerson, Ribbons } from "./RevealCardParts";
+import { RevealMotion } from "./RevealMotion";
 
 type Props = {
   exchangeId: string;
@@ -35,6 +36,8 @@ type Props = {
   closeHref: string;
   /** From the database: the giver's person changed and they have not revealed the new one (GC-014, GC-017). Never who. */
   personChanged?: boolean;
+  /** Initials of everyone else taking part, for the circle in the reveal motion. Never names or addresses; the viewer is left out. */
+  circle: string[];
 };
 
 // GC-014 Reveal (S15; boards Exchange-Reveal-before, -opening, -revealed, -empty, -error, -offline). WHY a client component
@@ -44,7 +47,7 @@ type Props = {
 // localStorage keyed by the assignment id: it is a courtesy against shoulder-surfing, not access control (the database
 // still answers the giver). Slice 11 (GC-015): "View their wishlist" opens the recipient's list, and each Most wanted row opens that
 // item's sheet there.
-export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBefore, spend, giftDay, zoneLine, closeHref, personChanged = false }: Props) {
+export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBefore, spend, giftDay, zoneLine, closeHref, personChanged = false, circle }: Props) {
   const copy = DRAW_COPY;
   const router = useRouter();
   const { online, reportNetworkError } = useNetworkStatus();
@@ -52,6 +55,12 @@ export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBef
   const [recipient, setRecipient] = useState<Recipient | null>(null);
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The motion (GC-014, D1-D7): `opening` runs from the tap to the end of the motion (or to the error), `animate` is false under
+  // reduced motion, `pending` holds the person while the motion plays so the screen does not swap early, `crossfade` is the zoom.
+  const [animate, setAnimate] = useState(false);
+  const [pending, setPending] = useState<Recipient | null>(null);
+  const [crossfade, setCrossfade] = useState(false);
+  const [fadeIn, setFadeIn] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // WHY auto-load: a giver who revealed before, on any device, and has not hidden it here sees the person straight away.
@@ -92,7 +101,15 @@ export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBef
   // WHY: Hide again in another tab flips the device flag to hidden here without hideAgain running, and the name must not
   // stay in this page's state (same as hideAgain, review R1-10).
   // WHY in render and not an effect: React re-renders at once with the state dropped, so the name is never painted hidden.
-  if (device === "hidden" && recipient !== null) setRecipient(null);
+  // WHY pending and the motion state too: a name held for the motion must not play on (RevealMotion unmounts and its frame loop is
+  // cancelled). The tap path is unaffected: clearHidden runs before setPending, so the device flag is "shown" by then.
+  if (device === "hidden" && (recipient !== null || pending !== null)) {
+    setRecipient(null);
+    setPending(null);
+    setOpening(false);
+    setAnimate(false);
+    setCrossfade(false);
+  }
 
   // WHY: moving to the revealed or check screen replaces the heading, so focus goes to the new one (screen readers and keyboards).
   useEffect(() => {
@@ -101,16 +118,29 @@ export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBef
 
   async function reveal() {
     if (opening || !online) return;
+    // WHY read at the tap: the setting can change between visits, and the motion is committed to for the whole tap (D5).
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setFailed(false);
+    setCrossfade(false);
+    setPending(null);
+    // WHY: only a reduced-motion reveal fades in (D5); a full-motion one is already on screen when the plain card takes over.
+    setFadeIn(reduce);
+    setAnimate(!reduce);
     setOpening(true);
     try {
       const result = await revealRecipient(exchangeId);
-      setOpening(false);
       if (result.ok) {
         clearHidden(deviceStore(), assignmentId);
-        setRecipient(result.recipient);
+        if (reduce) {
+          setRecipient(result.recipient);
+          setOpening(false);
+        } else {
+          // D7: the motion's draw part starts once this is set.
+          setPending(result.recipient);
+        }
         return;
       }
+      setOpening(false);
       if (result.reason === "signed-out") return toLogin();
       setFailed(true);
     } catch {
@@ -120,11 +150,20 @@ export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBef
     }
   }
 
+  // The end of the motion: the plain Revealed screen takes over, and focus follows (the screen effect above).
+  function motionDone() {
+    if (pending) setRecipient(pending);
+    setPending(null);
+    setOpening(false);
+    setAnimate(false);
+  }
+
   function hideAgain() {
     setHidden(deviceStore(), assignmentId);
     // WHY dropped from state: the name is not kept in the page once the giver hides it.
     setRecipient(null);
     setFailed(false);
+    setFadeIn(false);
   }
 
   const close = { href: closeHref, label: copy.closeLabel };
@@ -142,29 +181,21 @@ export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBef
     );
   }
 
-  if (screen === "revealed" && recipient) {
-    const first = recipientFirst(recipient);
+  const revealedFooter = (
+    <>
+      <Button fullWidth href={`/exchanges/${exchangeId}/recipient`}>
+        {copy.viewList}
+      </Button>
+      <Button variant="text" fullWidth onClick={hideAgain}>
+        {copy.hideAgain}
+      </Button>
+    </>
+  );
+
+  function revealedBelow(person: Recipient) {
+    const first = recipientFirst(person);
     return (
-      <InviteFrame
-        close={close}
-        footer={
-          <>
-            <Button fullWidth href={`/exchanges/${exchangeId}/recipient`}>
-              {copy.viewList}
-            </Button>
-            <Button variant="text" fullWidth onClick={hideAgain}>
-              {copy.hideAgain}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col items-center gap-12 text-center">
-          <Avatar name={recipient.displayName} size="profile" decorative />
-          <h1 ref={headingRef} tabIndex={-1} className="flex flex-col items-center gap-4 focus:outline-none">
-            <span className="text-body-base-regular text-text-secondary">{copy.buyingFor}</span>
-            <span className="break-words font-heading text-heading-2">{recipient.displayName}</span>
-          </h1>
-        </div>
+      <>
         <DetailRows
           rows={[
             ...(spend !== null ? [{ label: copy.spend, value: spend }] : []),
@@ -172,22 +203,22 @@ export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBef
           ]}
           zoneLine={zoneLine}
         />
-        {recipient.listState === "none" ? (
+        {person.listState === "none" ? (
           <p className="text-body-base-regular text-text-secondary">{copy.noList(first)}</p>
-        ) : recipient.listState === "empty" ? (
+        ) : person.listState === "empty" ? (
           <section aria-labelledby="mw-heading" className="flex flex-col gap-4">
             <h2 id="mw-heading" className="text-heading-4">
               {copy.mostWanted}
             </h2>
             <p className="text-body-base-regular text-text-secondary">{copy.mostWantedEmpty(first)}</p>
           </section>
-        ) : recipient.mostWanted.length > 0 ? (
+        ) : person.mostWanted.length > 0 ? (
           <section aria-labelledby="mw-heading" className="flex flex-col gap-4">
             <h2 id="mw-heading" className="text-heading-4">
               {copy.mostWanted}
             </h2>
             <ul>
-              {recipient.mostWanted.map((item, i) => (
+              {person.mostWanted.map((item, i) => (
                 <ListRow
                   key={item.ref}
                   title={item.name}
@@ -201,41 +232,44 @@ export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBef
           </section>
         ) : null}
         <p className="text-body-sm-regular text-text-muted">{copy.onlyYou(first)}</p>
-      </InviteFrame>
+      </>
     );
   }
 
-  return (
-    <InviteFrame
-      close={close}
-      footer={
-        <>
-          <Button variant="brand" fullWidth busy={opening} disabled={!online} onClick={reveal}>
-            {copy.reveal}
-          </Button>
-          <Button variant="text" fullWidth href={closeHref} disabled={opening}>
-            {copy.notNowReveal}
-          </Button>
-        </>
-      }
-    >
-      <div className="relative flex flex-col justify-end gap-8 overflow-hidden rounded-2xl bg-surface-inverse px-24 pb-24 pt-120">
-        <span aria-hidden="true" className="absolute inset-y-0 right-64 w-12 bg-surface-brand" />
-        <span aria-hidden="true" className="absolute inset-x-0 top-40 h-12 bg-surface-brand" />
-        <div className="relative flex flex-col gap-8">
-          {opening ? (
-            <span role="status" className="break-words text-body-sm-semibold text-text-brand-inverse">
-              {copy.untying}
-            </span>
-          ) : (
-            // WHY (board Exchange-Reveal-changed-m): a changed person is named only as "changed", and the line never says who they had.
-            <span className="break-words text-body-sm-semibold text-text-brand-inverse">
-              {personChanged ? CHANGED_COPY.revealBanner(exchangeName) : exchangeName}
-            </span>
-          )}
-          <span className="font-heading text-heading-3 text-text-inverse">{personChanged ? CHANGED_COPY.revealWaiting : copy.waiting}</span>
-        </div>
+  // WHY (board Exchange-Reveal-changed-m): a changed person is named only as "changed", and the line never says who they had.
+  const checkText = (
+    <>
+      <span className="break-words text-body-sm-semibold text-text-brand-inverse">
+        {personChanged ? CHANGED_COPY.revealBanner(exchangeName) : exchangeName}
+      </span>
+      <span className="font-heading text-heading-3 text-text-inverse">{personChanged ? CHANGED_COPY.revealWaiting : copy.waiting}</span>
+    </>
+  );
+
+  if (screen === "revealed" && recipient) {
+    // WHY the card holds the person (boards Exchange-Reveal-revealed-m/-d, -empty-m): the same layout follows the motion and a
+    // returning giver's auto-load, which has no motion. WHY the invisible check text in the same grid cell: it keeps the card the
+    // height it had during the motion, so nothing jumps at the handover.
+    return (
+      <div className={fadeIn ? "reveal-fade-in" : undefined}>
+        <InviteFrame close={close} footer={revealedFooter}>
+          <div className={`${REVEAL_CARD} grid`}>
+            <div aria-hidden="true" className="invisible col-start-1 row-start-1 flex flex-col gap-8 self-end">
+              {checkText}
+            </div>
+            <div className="col-start-1 row-start-1 self-end">
+              <RevealedPerson name={recipient.displayName} headingRef={headingRef} />
+            </div>
+          </div>
+          {revealedBelow(recipient)}
+        </InviteFrame>
       </div>
+    );
+  }
+
+  const motionOn = opening && animate;
+  const checkBelow = (
+    <>
       <div className="flex flex-col gap-8">
         <h1 ref={headingRef} tabIndex={-1} className="text-heading-2 focus:outline-none">
           {copy.checkTitle}
@@ -245,6 +279,76 @@ export function RevealFlow({ exchangeId, exchangeName, assignmentId, revealedBef
       <Alert variant="privacy">{copy.checkPrivacy}</Alert>
       {failed ? <Alert variant="error">{copy.revealError}</Alert> : null}
       {!online ? <p className="text-body-base-regular text-text-secondary">{copy.revealOffline}</p> : null}
+    </>
+  );
+  const checkFooter = (
+    <>
+      <Button variant="brand" fullWidth busy={opening && !animate} disabled={!online || opening} onClick={reveal}>
+        {copy.reveal}
+      </Button>
+      <Button variant="text" fullWidth href={closeHref} disabled={opening}>
+        {copy.notNowReveal}
+      </Button>
+    </>
+  );
+  // D3: the motion covers the card; the page below stays, with the buttons disabled, and cross-fades to the Revealed details at
+  // the zoom. Both layers share one grid cell so the page does not jump. WHY the Revealed layer is inert: it is only a picture
+  // until the motion ends, and "Hide again" must not run while it plays.
+  const layer = "col-start-1 row-start-1 transition-opacity duration-400";
+
+  return (
+    <InviteFrame
+      close={close}
+      footer={
+        motionOn ? (
+          <div className="grid">
+            <div className={`${layer} flex flex-col gap-8 ${crossfade ? "opacity-0" : "opacity-100"}`} aria-hidden={crossfade || undefined}>
+              {checkFooter}
+            </div>
+            {pending ? (
+              <div inert aria-hidden="true" className={`${layer} flex flex-col gap-8 ${crossfade ? "opacity-100" : "opacity-0"}`}>
+                {revealedFooter}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          checkFooter
+        )
+      }
+    >
+      {/* D6: one polite announcement for the whole motion; nothing visible swaps. */}
+      <span role="status" className="sr-only">
+        {opening ? copy.untying : ""}
+      </span>
+      {motionOn ? (
+        <RevealMotion
+          checkText={checkText}
+          name={pending?.displayName ?? null}
+          others={circle}
+          onZoom={() => setCrossfade(true)}
+          onDone={motionDone}
+        />
+      ) : (
+        <div className={`${REVEAL_CARD} grid`}>
+          <Ribbons />
+          <div className="relative col-start-1 row-start-1 flex flex-col gap-8 self-end">{checkText}</div>
+          <PersonSizer />
+        </div>
+      )}
+      {motionOn ? (
+        <div className="grid">
+          <div className={`${layer} flex flex-col gap-32 ${crossfade ? "opacity-0" : "opacity-100"}`} aria-hidden={crossfade || undefined}>
+            {checkBelow}
+          </div>
+          {pending ? (
+            <div inert aria-hidden="true" className={`${layer} flex flex-col gap-32 ${crossfade ? "opacity-100" : "opacity-0"}`}>
+              {revealedBelow(pending)}
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        checkBelow
+      )}
     </InviteFrame>
   );
 }

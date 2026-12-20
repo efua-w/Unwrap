@@ -6,7 +6,7 @@ import { initials } from "./initials";
 // target in the header and sidebar; "profile" is the large one (80).
 export type AvatarSize = "face" | "row" | "nav" | "profile";
 
-const SIZE_CLASS: Record<AvatarSize, string> = {
+export const SIZE_CLASS: Record<AvatarSize, string> = {
   face: "size-avatar-sm md:size-40 text-body-sm-semibold",
   row: "size-40 text-body-xs-semibold",
   nav: "size-touch-target text-body-sm-semibold",
@@ -29,7 +29,7 @@ export const AVATAR_BASE = "inline-flex shrink-0 items-center justify-center rou
 // WHY a tone: on a surface/subtle card the face is grey with a ring in the card's own colour (board UwAvatar stack,
 // ring "#f7f7f7"), so overlapping faces read as separate. Anywhere else it is white with a light border.
 export type AvatarTone = "default" | "on-subtle";
-const TONE_CLASS: Record<AvatarTone, string> = {
+export const TONE_CLASS: Record<AvatarTone, string> = {
   default: "border-border-default bg-surface-default",
   "on-subtle": "border-surface-subtle bg-surface-emphasis",
 };

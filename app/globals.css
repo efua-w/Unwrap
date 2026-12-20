@@ -39,6 +39,17 @@ html.scroll-lock {
   }
 }
 
+/* GC-014 reveal, reduced motion (D5): no movement, a short fade straight to Revealed. */
+@keyframes reveal-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.reveal-fade-in {
+  animation: reveal-fade 0.2s ease-out;
+}
+
 .chip-count::after {
   content: attr(data-count);
 }
