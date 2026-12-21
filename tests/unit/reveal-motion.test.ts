@@ -77,9 +77,10 @@ describe("unwrapFrame (part 1)", () => {
 describe("drawFrame (part 2)", () => {
   const target = { x: -300, y: 200, diameter: 100 };
 
-  it("fades the layer in over 0.4 s", () => {
+  it("holds invisible for 0.1 s then fades the layer in over 0.6 s", () => {
     expect(drawFrame(0, 1, 6, 0, target).opacity).toBe(0);
-    expect(drawFrame(0.4, 1, 6, 0, target).opacity).toBeCloseTo(1);
+    expect(drawFrame(0.1, 1, 6, 0, target).opacity).toBe(0);
+    expect(drawFrame(0.7, 1, 6, 0, target).opacity).toBeCloseTo(1);
   });
 
   it("holds the ring still until 0.55 s, then turns it a full circle by 2.15 s", () => {

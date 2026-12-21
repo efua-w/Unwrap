@@ -11,7 +11,7 @@ export const ANGLE_JITTER_DEG = 20;
 export const OTHERS_END_DIAMETER = 112;
 
 /** Part 1 (the unwrap) lasts this long, in seconds from the tap. */
-export const UNWRAP_DUR = 1.25;
+export const UNWRAP_DUR = 1.125;
 /** Part 2 (the draw) lasts this long, in seconds from its start. */
 export const DRAW_DUR = 4.65;
 export const HOLD_END = 0.55;
@@ -125,7 +125,7 @@ export function ringPosition(i: number, n: number, spin: number): { x: number; y
 
 /** Part 2, avatar `i` of `n`, `t` seconds from its start. `target` is where the real avatar sits in the Revealed layout. */
 export function drawFrame(t: number, i: number, n: number, matchedIndex: number, target: Target): AvatarFrame {
-  const layer = eo(seg(t, 0, 0.4));
+  const layer = eo(seg(t, 0.1, 0.7));
   const spin = clamp01((t - HOLD_END) / ROT_DUR);
   const ring = ringPosition(i, n, spin);
   if (i === matchedIndex) {
