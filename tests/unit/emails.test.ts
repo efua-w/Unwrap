@@ -53,8 +53,12 @@ describe("escaping (AC-14)", () => {
       input(template, { toName: hostile, exchangeName: hostile, otherName: noOther(template) ? null : hostile }),
       BASE,
     );
+    // WHY compared with a plain name: the layout carries its own logo <img>, so the check is that the typed name adds no tag.
+    const plain = renderEmail(input(template, { toName: "Ada", exchangeName: "Ada", otherName: noOther(template) ? null : "Ada" }), BASE).html;
+    const imgs = (s: string) => s.split("<img").length - 1;
     expect(html).not.toContain("<script>");
-    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<img src=x>");
+    expect(imgs(html)).toBe(imgs(plain));
     expect(html).toContain("&lt;script&gt;");
   });
 

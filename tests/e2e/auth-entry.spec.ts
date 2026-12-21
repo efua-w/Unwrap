@@ -43,6 +43,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function open(page: Page, path: string) {
+  // WHY: seed cookie consent so the fixed-position banner doesn't intercept clicks on the landing page.
+  await page.addInitScript(() => localStorage.setItem("uw-cookie-consent", "accepted"));
   await page.goto(path);
   await waitForHydration(page);
 }
