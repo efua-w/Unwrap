@@ -16,7 +16,9 @@ export type EmailContent = {
   paragraphs: readonly string[];
   /** Label and value rows (E06), shown after the first paragraph. A value may hold line breaks. */
   details?: readonly { label: string; value: string }[];
-  cta?: { label: string; url: string };
+  /** E06 only: the organiser's note, rendered as a tinted card after the details rows. */
+  noteCard?: { label: string; value: string };
+  cta?: { label: string; url: string; clay?: boolean };
   /** A short muted line after the button and its fallback link (E19). */
   tip?: string;
   signoff: string;
@@ -36,7 +38,7 @@ const body = (colour: string) => `font-family:${SANS}; font-size:16px; line-heig
 
 export function renderHtml(c: EmailContent, baseUrl?: string): string {
   const wordmarkImg = baseUrl
-    ? `<img src="${baseUrl}/unwrap-wordmark.svg" alt="Unwrap" width="97" height="38" style="display:block; border:0;">`
+    ? `<img src="${baseUrl}/unwrap-wordmark.png" alt="Unwrap" width="98" height="38" style="display:block; border:0; height:38px; width:98px;">`
     : "Unwrap";
   const wordmarkStyle = baseUrl
     ? ""
@@ -54,34 +56,59 @@ export function renderHtml(c: EmailContent, baseUrl?: string): string {
   c.paragraphs.forEach((p, i) => {
     rows.push(cell("0 40px 16px", body("#414347"), escapeHtml(p)));
     if (i === 0 && c.details && c.details.length > 0) {
-      const lines = c.details.map(
-        (d) =>
-          `<span style="display:block; font-size:14px; line-height:1.5; color:#6b6b6e;">${escapeHtml(d.label)}</span><span style="display:block; padding-bottom:12px; font-size:16px; line-height:1.5; color:#191a1c;">${escapeHtml(d.value).replace(NEWLINE, "<br>")}</span>`,
+      const detailRows = c.details.map(
+        (d, idx) => {
+          const borderTop = idx === 0 ? "0" : "1px solid #f3f3f3";
+          return `<tr><td style="padding:12px 0; border-top:${borderTop}; font-family:${SANS}; font-size:14px; line-height:1.5; color:#6b6b6e;">${escapeHtml(d.label)}</td><td align="right" style="padding:12px 0; border-top:${borderTop}; font-family:${SANS}; font-size:16px; font-weight:600; line-height:1.5; color:#191a1c; text-align:right;">${escapeHtml(d.value).replace(NEWLINE, "<br>")}</td></tr>`;
+        },
       );
-      rows.push(cell("0 40px 4px", body("#191a1c"), lines.join("")));
+      rows.push(
+        cell(
+          "0 40px 16px",
+          "",
+          `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${detailRows.join("")}</table>`,
+        ),
+      );
+      if (c.noteCard) {
+        rows.push(
+          cell(
+            "0 40px 16px",
+            "",
+            `<div style="background:#f7f7f7; border-radius:12px; padding:16px 20px;"><p style="margin:0 0 4px; font-family:${SANS}; font-size:14px; line-height:1.5; font-weight:600; color:#191a1c;">${escapeHtml(c.noteCard.label)}</p><p style="margin:0; font-family:${SANS}; font-size:16px; line-height:1.5; color:#414347;">${escapeHtml(c.noteCard.value).replace(NEWLINE, "<br>")}</p></div>`,
+          ),
+        );
+      }
     }
   });
   if (c.cta) {
     const url = escapeHtml(c.cta.url);
+    const btnBg = c.cta.clay ? "#b8532f" : "#191a1c";
     rows.push(
       cell(
-        "8px 40px 16px",
+        "8px 40px 8px",
         "",
-        `<a href="${url}" style="display:inline-block; background:#191a1c; color:#ffffff; border-radius:999px; padding:14px 24px; font-family:${SANS}; font-size:16px; font-weight:700; line-height:1.5; text-decoration:none;">${escapeHtml(c.cta.label)}</a>`,
+        `<a class="uw-cta" href="${url}" style="display:inline-block; box-sizing:border-box; min-height:48px; padding:12px 24px; border-radius:99999px; background:${btnBg}; color:#ffffff; font-family:${SANS}; font-size:16px; font-weight:600; line-height:1.5; text-decoration:none;">${escapeHtml(c.cta.label)}</a>`,
       ),
       cell(
-        "0 40px 16px",
-        `font-family:${SANS}; font-size:14px; line-height:1.5; color:#6b6b6e;`,
-        `Button not working? Paste this link into your browser:<br><a href="${url}" style="color:#191a1c; word-break:break-all;">${url}</a>`,
+        "8px 40px 16px",
+        `font-family:${SANS}; font-size:14px; line-height:1.5; color:#6b6b6e; overflow-wrap:anywhere;`,
+        `Button not working? Paste this link into your browser:<br><a href="${url}" style="color:#b8532f; text-decoration:underline; text-decoration-style:dotted; text-decoration-thickness:10%;">${url}</a>`,
       ),
     );
   }
-  if (c.tip) rows.push(cell("0 40px 16px", body("#414347"), escapeHtml(c.tip)));
+  if (c.tip)
+    rows.push(
+      cell(
+        "0 40px 16px",
+        `font-family:${SANS}; font-size:14px; line-height:1.5; color:#6b6b6e;`,
+        escapeHtml(c.tip),
+      ),
+    );
   rows.push(cell("8px 40px 32px", body("#191a1c"), `${escapeHtml(c.signoff)}<br>The Unwrap team`));
 
   const footerStyle = `font-family:${SANS}; font-size:14px; line-height:1.5; color:#6b6b6e;`;
   const settings = c.settings
-    ? `<br><a href="${escapeHtml(c.settings.url)}" style="color:#191a1c;">${escapeHtml(c.settings.label)}</a>`
+    ? `<br><a href="${escapeHtml(c.settings.url)}" style="color:#6b6b6e; text-decoration:underline; text-decoration-style:dotted;">${escapeHtml(c.settings.label)}</a>`
     : "";
   const footer = `${escapeHtml(c.reason)}${settings}<br>${escapeHtml(PRODUCT_LINE)}`;
 
@@ -101,6 +128,7 @@ export function renderHtml(c: EmailContent, baseUrl?: string): string {
     .uw-outer { padding: 16px 8px 24px !important; }
     .uw-pad { padding-left: 20px !important; padding-right: 20px !important; }
     .uw-h { font-size: 24px !important; }
+    .uw-cta { display: block !important; text-align: center !important; }
   }
 </style>
 </head>
@@ -127,7 +155,10 @@ export function renderText(c: EmailContent): string {
   const lines = [c.heading, "", c.greeting, ""];
   c.paragraphs.forEach((p, i) => {
     lines.push(p, "");
-    if (i === 0 && c.details) for (const d of c.details) lines.push(`${d.label}: ${d.value}`, "");
+    if (i === 0 && c.details) {
+      for (const d of c.details) lines.push(`${d.label}: ${d.value}`, "");
+      if (c.noteCard) lines.push(c.noteCard.label, c.noteCard.value, "");
+    }
   });
   if (c.cta) lines.push(`${c.cta.label}: ${c.cta.url}`, "");
   if (c.tip) lines.push(c.tip, "");

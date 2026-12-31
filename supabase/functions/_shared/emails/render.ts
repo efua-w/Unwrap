@@ -20,16 +20,19 @@ function greeting(name: string | null): string {
 }
 
 // The board's E06 detail rows. A row whose value is missing or unreadable is left out, never guessed.
-function inviteDetails(input: RenderInput, other: string): { label: string; value: string }[] {
+// WHY "Names drawn" appears only for an auto-draw schedule (board update 2026-12-31): a manual draw
+// has no planned moment, so the row would mislead if printed as the join-by date.
+function inviteDetails(input: RenderInput): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = [];
   const budget = budgetText(input.budgetMinKobo, input.budgetMaxKobo);
   if (budget) rows.push({ label: "Budget per gift", value: budget });
   const joinBy = input.joinByAt ? formatMoment(input.joinByAt, input.toTimezone) : null;
   if (joinBy) rows.push({ label: "Join by", value: joinBy });
+  const drawAt =
+    input.scheduleMode === "at_join_by" && input.scheduleAt ? formatMoment(input.scheduleAt, input.toTimezone) : null;
+  if (drawAt) rows.push({ label: "Names drawn", value: drawAt });
   const gift = input.giftDay ? formatGiftDay(input.giftDay) : null;
   if (gift) rows.push({ label: "Gift day", value: gift });
-  const note = input.note ? input.note.trim() : "";
-  if (note) rows.push({ label: other ? `A note from ${other}` : "A note from the organiser", value: note });
   return rows;
 }
 
@@ -51,10 +54,14 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
   switch (input.template) {
     case "E06": {
       const link = inviteLink(base, input.inviteToken ?? "");
+      const note = input.note ? input.note.trim() : "";
       return {
         subject: other ? `${other} invited you to ${exchange}` : `You're invited to ${exchange}`,
         preview: "Join and add a wishlist so your giver has ideas.",
-        details: inviteDetails(input, other),
+        details: inviteDetails(input),
+        noteCard: note
+          ? { label: other ? `A note from ${other}` : "A note from the organiser", value: note }
+          : undefined,
         heading: `You're invited to ${exchange}`,
         greeting: "Hi there,",
         paragraphs: [
@@ -279,7 +286,7 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
           // The line never says who they had or have now.
           ...(input.personChanged === true ? ["Your person has changed."] : []),
         ],
-        cta: { label: "Reveal who you got", url: revealLink(base, input.exchangeId) },
+        cta: { label: "Reveal who you got", url: revealLink(base, input.exchangeId), clay: true },
         tip: "Tip: make sure nobody's looking over your shoulder.",
         signoff: "Happy gifting,",
         reason: `You're getting this because you're taking part in ${exchange}.`,
@@ -430,7 +437,7 @@ function content(input: RenderInput, base: string): EmailContent & { subject: st
           `The group in ${exchange} changed, so you've been given someone new to buy for.`,
           "Open Unwrap to see who it is. Only you will see it.",
         ],
-        cta: { label: "Reveal who you got", url: revealLink(base, input.exchangeId) },
+        cta: { label: "Reveal who you got", url: revealLink(base, input.exchangeId), clay: true },
         signoff: "Happy gifting,",
         reason: `You're getting this because you're taking part in ${exchange}.`,
       };
