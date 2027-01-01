@@ -122,6 +122,7 @@ export function IdeasList({ items, working, onEdit, onRemove, footer }: Props) {
             rowId={item.id}
             title={item.name}
             sub={itemSub(item)}
+            note={item.note ?? undefined}
             divider={index > 0}
             disabled={!online}
             onClick={() => onEdit(item)}

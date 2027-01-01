@@ -210,6 +210,7 @@ export function WishlistDetail({ list, items, shareUrl, exchanges }: Props) {
                 rowId={item.id}
                 title={item.name}
                 sub={itemSub(item)}
+                note={item.note ?? undefined}
                 divider={index > 0}
                 onClick={() => open({ kind: "edit-item", item })}
                 action={

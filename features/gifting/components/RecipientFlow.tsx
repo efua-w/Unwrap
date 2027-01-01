@@ -289,6 +289,7 @@ export function RecipientFlow({ exchangeId, assignmentId, budget, spend, giftDay
                 key={item.ref}
                 title={item.name}
                 sub={itemSub(item)}
+                note={item.note ?? undefined}
                 href={`${path}?item=${item.ref}`}
                 meta={<RowMeta badge={rowBadge(item, budgetFit(budget, item.priceKobo))} />}
                 divider={i > 0}

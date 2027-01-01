@@ -69,13 +69,13 @@ export const PRIORITY_LABEL: Record<ItemPriority, string> = {
   nice_to_have: "Nice to have",
 };
 
-// "₦8,500 · Most wanted. Any colour but brown." (board row sub line). Exact prices only (GC-020).
-// Shared by the owner's detail page and the public view, so the two rows read the same.
-export function itemSub(item: { priceKobo: number | null; priority: ItemPriority; note: string | null }): string {
-  const head = [item.priceKobo === null ? null : formatNaira(item.priceKobo), PRIORITY_LABEL[item.priority]]
+// "₦8,500 · Most wanted" (board row sub line). Exact prices only (GC-020).
+// WHY note is no longer joined inline (owner, 2027-01-01): the giver note wraps onto its own line
+// underneath this one, via ListRow's `note` prop, so the price and priority read as one clear head.
+export function itemSub(item: { priceKobo: number | null; priority: ItemPriority }): string {
+  return [item.priceKobo === null ? null : formatNaira(item.priceKobo), PRIORITY_LABEL[item.priority]]
     .filter((part): part is string => part !== null)
     .join(" · ");
-  return item.note ? `${head}. ${item.note}` : head;
 }
 
 // "A", "A and B", "A, B and C": how the delete confirmation names the exchanges.

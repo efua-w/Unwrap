@@ -78,10 +78,8 @@ describe("WhatsApp message (GC-022)", () => {
 
 describe("itemSub (shared by the owner and public rows)", () => {
   it("reads like the board", () => {
-    expect(itemSub({ priceKobo: 850_000, priority: "most_wanted", note: "Any colour but brown." })).toBe(
-      "₦8,500 · Most wanted. Any colour but brown.",
-    );
-    expect(itemSub({ priceKobo: null, priority: "nice_to_have", note: null })).toBe("Nice to have");
+    expect(itemSub({ priceKobo: 850_000, priority: "most_wanted" })).toBe("₦8,500 · Most wanted");
+    expect(itemSub({ priceKobo: null, priority: "nice_to_have" })).toBe("Nice to have");
   });
 });
 
