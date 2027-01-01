@@ -95,8 +95,13 @@ jobs:
       # Uses --db-url because only the database container is running here, not the whole stack.
       - name: Types drift check
         if: ${{ hashFiles('lib/supabase/database.types.ts') != '' }}
+        # WHY: oxfmt formats files IN PLACE and writes a run summary ("Finished in Xms …")
+        # to stdout, so `oxfmt file > out.ts` captured the summary, not the formatted file,
+        # and the diff always failed on the millisecond timing. Copy each file first, format
+        # the copy in place, then diff the copies.
         run: |
-          npx supabase gen types typescript --db-url postgresql://postgres:postgres@127.0.0.1:54322/postgres --schema public > "$RUNNER_TEMP/database.types.ts"
-          npx oxfmt lib/supabase/database.types.ts > "$RUNNER_TEMP/committed.fmt.ts"
-          npx oxfmt "$RUNNER_TEMP/database.types.ts" > "$RUNNER_TEMP/generated.fmt.ts"
+          npx supabase gen types typescript --db-url postgresql://postgres:postgres@127.0.0.1:54322/postgres --schema public > "$RUNNER_TEMP/generated.fmt.ts"
+          cp lib/supabase/database.types.ts "$RUNNER_TEMP/committed.fmt.ts"
+          npx oxfmt "$RUNNER_TEMP/committed.fmt.ts" >/dev/null
+          npx oxfmt "$RUNNER_TEMP/generated.fmt.ts" >/dev/null
           diff -u "$RUNNER_TEMP/committed.fmt.ts" "$RUNNER_TEMP/generated.fmt.ts"
